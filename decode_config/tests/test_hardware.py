@@ -2,7 +2,7 @@
 
 import pytest
 
-from decode_config import core
+from decode_config import core, settings
 
 
 def test_the_all_esp_mask_is_the_union_of_the_family_masks():
@@ -117,7 +117,7 @@ def test_get_config_info_reads_version_and_template(config):
     assert info["template_version"] == 0x10010001
     assert info["template_size"] == 0x1000
     assert info["hardware"] == 0
-    assert info["template"] is core.SETTING_16_1_0_1
+    assert info["template"] is settings.SETTING_16_1_0_1
 
 
 def test_get_config_info_selects_the_newest_template_not_newer_than_the_data(make_config):

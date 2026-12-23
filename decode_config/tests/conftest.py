@@ -5,7 +5,7 @@ import struct
 
 import pytest
 
-from decode_config import core
+from decode_config import core, state
 
 VERSION_16_1_0_1 = 0x10010001
 SIZE_16_1_0_1 = 0x1000
@@ -31,7 +31,7 @@ def args(monkeypatch):
         verbose=False,
         version=None,
     )
-    monkeypatch.setattr(core, "ARGS", namespace)
+    monkeypatch.setattr(state, "ARGS", namespace)
     return namespace
 
 
@@ -51,7 +51,7 @@ def make_config(args, monkeypatch):
             "encode": bytes(data),
             "info": core.get_config_info(bytes(data)),
         }
-        monkeypatch.setitem(core.CONFIG, "valuemapping", core.bin2mapping(config, raw=True))
+        monkeypatch.setitem(state.CONFIG, "valuemapping", core.bin2mapping(config, raw=True))
         return config
 
     return make
