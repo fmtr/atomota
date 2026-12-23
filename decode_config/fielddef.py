@@ -55,7 +55,7 @@ def get_strindex(hardware, strindex_name):
     """
     # hardware = get_fielddef(fielddef, fields='hardware')
     try:
-        return state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(hardware)].index(strindex_name)
+        return state.CONFIG['info'].template[SETTINGVAR][HARDWARE.hstr(hardware)].index(strindex_name)
     except (KeyError, ValueError, TypeError):
         return -1
 
@@ -131,8 +131,8 @@ def get_fielddef(fielddef, fields="hardware, format_, addrdef, baseaddr, bits, b
                     raise SyntaxError(raise_error)
                 try:
                     strindex = get_strindex(hardware, strindex_name)
-                    if strindex < 0 or strindex >= state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(hardware)].index('SET_MAX'):
-                        print(f"<strindex> out of range [0, {state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(hardware)].index('SET_MAX')}] in <fielddef> {fielddef}", file=sys.stderr)
+                    if strindex < 0 or strindex >= state.CONFIG['info'].template[SETTINGVAR][HARDWARE.hstr(hardware)].index('SET_MAX'):
+                        print(f"<strindex> out of range [0, {state.CONFIG['info'].template[SETTINGVAR][HARDWARE.hstr(hardware)].index('SET_MAX')}] in <fielddef> {fielddef}", file=sys.stderr)
                         raise SyntaxError(raise_error)
                 except (KeyError, ValueError, SyntaxError):
                     pass

@@ -22,7 +22,7 @@ def args(monkeypatch):
 @pytest.fixture
 def config(monkeypatch):
     """Runtime configuration with an empty template replacing the module global."""
-    runtime = {"valuemapping": {}, "info": {"template": {}}}
+    runtime = {"valuemapping": {}, "info": core.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={})}
     monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
@@ -30,14 +30,8 @@ def config(monkeypatch):
 @pytest.fixture
 def textpool(monkeypatch):
     """Runtime configuration with a text index pool replacing the module global."""
-    runtime = {
-        "valuemapping": {},
-        "info": {
-            "template": {
-                core.SETTINGVAR: {"TEXTINDEX_ESP82xx": ["POOL_ONE", "POOL_TWO", "SET_MAX"]}
-            }
-        },
-    }
+    template = {core.SETTINGVAR: {"TEXTINDEX_ESP82xx": ["POOL_ONE", "POOL_TWO", "SET_MAX"]}}
+    runtime = {"valuemapping": {}, "info": core.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template=template)}
     monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 

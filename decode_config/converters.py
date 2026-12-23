@@ -38,7 +38,7 @@ def scriptwrite(value):
     if state.CONFIG['valuemapping'].get('scripting_used', 0) == 1:
         if state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1:
             # compressed uncompressed string
-            fielddef = state.CONFIG['info']['template'].get('script', None)
+            fielddef = state.CONFIG['info'].template.get('script', None)
             if fielddef is None:
                 print("wrong setting for 'script'", file=sys.stderr)
                 raise SyntaxError('SETTING error')
@@ -116,7 +116,7 @@ def ruleswrite(value):
          The remaining bytes contain the compressed rule, NULL terminated
     """
     if state.CONFIG['valuemapping'].get('scripting_used', 0) == 0:
-        fielddef = state.CONFIG['info']['template'].get('rules', None)
+        fielddef = state.CONFIG['info'].template.get('rules', None)
         if fielddef is None:
             print("wrong setting for 'rule'", file=sys.stderr)
             raise SyntaxError('SETTING error')
@@ -127,7 +127,7 @@ def ruleswrite(value):
             length = 512
         # check if string should be compressed
         try:
-            possible_compress = state.CONFIG['info']['template']['flag4'][1]['compress_rules_cpu']
+            possible_compress = state.CONFIG['info'].template['flag4'][1]['compress_rules_cpu']
         except (IndexError, KeyError, TypeError):
             possible_compress = False
         if possible_compress and len(value) > 0 and value[0] != '\x00' and len(value) >= length:

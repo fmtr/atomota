@@ -46,10 +46,10 @@ def settingfile_fielddef(config, filename):
         (dict of members, struct size) or (None, 0) if file is not defined for the used config
     """
     try:
-        fielddef = config['info']['template'].get(filename, None)
+        fielddef = config['info'].template.get(filename, None)
         if fielddef is not None:
             hardware, members = get_fielddef(fielddef, fields='hardware, format_')
-            if isinstance(members, dict) and HARDWARE.match(hardware, config['info']['hardware']):
+            if isinstance(members, dict) and HARDWARE.match(hardware, config['info'].hardware):
                 size = 0
                 for member in members.values():
                     size = max(size, get_fielddef(member, fields='baseaddr') + get_fieldlength(member))
@@ -64,7 +64,7 @@ def settingfile_decode(config, members, raw):
     """
     result = {}
     for name, member in members.items():
-        value = get_field(raw, config['info']['hardware'], name, member, ignoregroup=True)
+        value = get_field(raw, config['info'].hardware, name, member, ignoregroup=True)
         if value is not None:
             result[name] = value
     return result
@@ -113,7 +113,7 @@ def json2drvfile(config, filename, data, base):
     current = settingfile_decode(config, members, base)
     for name, member in members.items():
         if name in data and data[name] != current.get(name):
-            set_field(new, config['info']['hardware'], name, member, data[name], filename=filename)
+            set_field(new, config['info'].hardware, name, member, data[name], filename=filename)
     if new[4:] == base[4:]:
         return bytearray(base)      # nothing changed: keep file as is (incl. crc32)
     struct.pack_into('<L', new, 0, get_cfgcrc32(new[4:]))
@@ -180,7 +180,7 @@ def mapping2setting(obj, new_files, config):
         merged binary decoded config data
     """
 
-    template_size = config['info']['template_size']
+    template_size = config['info'].template_size
     # extract legacy config data w/o appened files
     try:
         new_decode = obj[:template_size]

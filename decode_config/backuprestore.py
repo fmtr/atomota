@@ -154,7 +154,7 @@ def restore(restorefile, backupfileformat, config):
                 decode_cfg = restorebin[:len(restorebin)-struct.calcsize(header_format)]
             if decode_cfg is not None:
                 # process binary to binary config
-                new_encode_cfg = decrypt_encrypt(decode_cfg, has_header=(len(decode_cfg) > config['info']['template_size']))
+                new_encode_cfg = decrypt_encrypt(decode_cfg, has_header=(len(decode_cfg) > config['info'].template_size))
 
         elif filetype in (FileType.JSON, FileType.INVALID_JSON):
             if state.ARGS.verbose:
@@ -166,7 +166,7 @@ def restore(restorefile, backupfileformat, config):
                 log(ExitCode.JSON_READ_ERROR, f"File '{restorefilename}' invalid JSON: {err}", line=lineno())
             # process json config to binary config
             new_decode_cfg = mapping2bin(config, jsonconfig, restorefilename)
-            new_encode_cfg = decrypt_encrypt(new_decode_cfg, has_header=(len(new_decode_cfg) > config['info']['template_size']))
+            new_encode_cfg = decrypt_encrypt(new_decode_cfg, has_header=(len(new_decode_cfg) > config['info'].template_size))
 
         elif filetype == FileType.FILE_NOT_FOUND:
             log(ExitCode.FILE_NOT_FOUND, f"File '{restorefilename}' not found", line=lineno())
@@ -195,13 +195,13 @@ def restore(restorefile, backupfileformat, config):
         # Platform compatibility check
         if filetype in (FileType.DMP, FileType.BIN):
             new_config_info = get_config_info(new_decode_cfg)
-            new_config_version = new_config_info['hardware']
+            new_config_version = new_config_info.hardware
         else:
             try:
                 new_config_version = jsonconfig['config_version']
             except (KeyError, TypeError):
                 new_config_version = HARDWARE.config_versions.index(Esp.ESP82)
-        config_version = config['info']['hardware']
+        config_version = config['info'].hardware
         if config_version != new_config_version:
             log(ExitCode.RESTORE_DATA_ERROR,
                 f"Restore data incompatibility: {restore_source_type} '{restore_source_name}' "
@@ -210,8 +210,8 @@ def restore(restorefile, backupfileformat, config):
 
         # Data version compatibility check
         if filetype in (FileType.DMP, FileType.BIN):
-            version_new_data = new_config_info['version']
-            version_device = config['info']['version']
+            version_new_data = new_config_info.version
+            version_device = config['info'].version
             if version_device != version_new_data:
                 log(ExitCode.RESTORE_DATA_ERROR,
                     f"Restore binary data incompatibility: {restore_source_type} '{restore_source_name}' "
@@ -263,9 +263,9 @@ def restore(restorefile, backupfileformat, config):
     if new_encode_cfg is None:
         return
 
-    new_decode_cfg = decrypt_encrypt(new_encode_cfg, has_header=(len(new_encode_cfg) > config['info']['template_size']))
+    new_decode_cfg = decrypt_encrypt(new_encode_cfg, has_header=(len(new_encode_cfg) > config['info'].template_size))
     # add tar header if config contains appended settings
-    if (len(new_encode_cfg) > config['info']['template_size']):
+    if (len(new_encode_cfg) > config['info'].template_size):
         fsize = len(new_encode_cfg)
         header = bytearray(TASM_FILE_SETTINGS.encode() + bytearray(16 - len(TASM_FILE_SETTINGS)))
         struct.pack_into("<H", header, 14, fsize + 16)
@@ -275,7 +275,7 @@ def restore(restorefile, backupfileformat, config):
 
     if state.ARGS.verbose:
         # get binary header and template to use
-        log(msg=f"Config file contains data of Tasmota v{get_versionstr(config['info']['version'])}", type_=LogType.INFO)
+        log(msg=f"Config file contains data of Tasmota v{get_versionstr(config['info'].version)}", type_=LogType.INFO)
     if state.ARGS.forcerestore or new_encode_cfg != config['encode']:
         write_restore(new_encode_cfg)
     else:
