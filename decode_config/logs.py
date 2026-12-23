@@ -2,18 +2,18 @@
 
 import os.path
 import sys
+from enum import StrEnum
 from decode_config.errors import ExitCode
 from decode_config import state
-# ======================================================================
-# Common helper
-# ======================================================================
-class LogType:
-    """
-    Logging types
-    """
-    INFO = 'INFO'
-    WARNING = 'WARNING'
-    ERROR = 'ERROR'
+
+
+class LogType(StrEnum):
+    """Message severity of a log entry."""
+
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+
 
 def lineno():
     """
@@ -24,7 +24,8 @@ def lineno():
     """
     return sys._getframe(1).f_lineno    # pylint: disable=protected-access
 
-def log(status=0, msg="end", type_=LogType.ERROR, src=None, doexit=None, line=None):
+
+def log(status=ExitCode.OK, msg="end", type_=LogType.ERROR, src=None, doexit=None, line=None):
     """
     Called when the program should be exit
 
@@ -70,8 +71,9 @@ def log(status=0, msg="end", type_=LogType.ERROR, src=None, doexit=None, line=No
     if LogType.ERROR == type_ and doexit is None:
         doexit = True
     if doexit:
-        log(msg=f"Premature exit - #{status} {ExitCode.str(status)}", type_=None, status=None, line=None)
+        log(msg=f"Premature exit - #{status} {status.message}", type_=None, status=None, line=None)
         sys.exit(status)    # not EXIT_CODE: the log() call above has reset it to None (status=None)
+
 
 def shorthelp(doexit=True):
     """

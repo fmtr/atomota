@@ -7,7 +7,7 @@ from decode_config.codec import config_has_settings_header, decrypt_encrypt, get
 from decode_config.constants import BINARYFILE_MAGIC, SIMULATING, STR_CODING, TASM_FILE_SETTINGS
 from decode_config.errors import ExitCode
 from decode_config.formats import FileType, get_filetype, get_jsonstr, make_filename
-from decode_config.hardware import HARDWARE
+from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, lineno, log
 from decode_config.mapping import mapping2bin
 from decode_config.transports.http import push_http
@@ -200,7 +200,7 @@ def restore(restorefile, backupfileformat, config):
             try:
                 new_config_version = jsonconfig['config_version']
             except (KeyError, TypeError):
-                new_config_version = HARDWARE.config_versions.index(HARDWARE.ESP82)
+                new_config_version = HARDWARE.config_versions.index(Esp.ESP82)
         config_version = config['info']['hardware']
         if config_version != new_config_version:
             log(ExitCode.RESTORE_DATA_ERROR,

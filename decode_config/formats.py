@@ -5,6 +5,7 @@ import json
 import os.path
 import re
 import struct
+from enum import StrEnum
 from decode_config.codec import config_has_settings_header, get_templatesizes, get_versionstr
 from decode_config.constants import BINARYFILE_MAGIC, SETTINGVAR
 from decode_config.fielddef import get_fielddef
@@ -75,11 +76,13 @@ def get_grouplist(setting):
     groups.sort()
     return groups
 
-class FileType:
+
+class FileType(StrEnum):
     """
     File type returns
     """
-    FILE_NOT_FOUND = None
+
+    FILE_NOT_FOUND = 'file not found'
     DMP = 'dmp'
     JSON = 'json'
     BIN = 'bin'
@@ -87,6 +90,7 @@ class FileType:
     INCOMPLETE_JSON = 'incomplete json'
     INVALID_JSON = 'invalid json'
     INVALID_BIN = 'invalid bin'
+
 
 def get_filetype(filename):
     """
@@ -221,7 +225,7 @@ def make_filename(filename, filetype, configmapping):
     # append extension based on filetype if not given
     if len(ext) != 0 and ext[0] == '.':
         ext = ext[1:]
-    if filetype is not None and state.ARGS.extension and (len(ext) < 2 or all(c.isdigit() for c in ext)):
+    if filetype not in (None, FileType.FILE_NOT_FOUND) and state.ARGS.extension and (len(ext) < 2 or all(c.isdigit() for c in ext)):
         ext = filetype.lower()
 
     # join filename + extension

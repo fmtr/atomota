@@ -9,7 +9,7 @@ from decode_config.codec import config_has_settings_header, get_settingcrc, get_
 from decode_config.constants import METADATA, VIRTUAL
 from decode_config.errors import ExitCode
 from decode_config.fields import get_field, is_filtergroup, set_cmnd, set_field
-from decode_config.hardware import HARDWARE
+from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, lineno, log
 from decode_config.settingfiles import mapping2setting, setting2mapping
 from decode_config import state
@@ -32,7 +32,7 @@ def bin2mapping(config, raw=False):
     cfg_size = None
     cfg_size_fielddef = config['info']['template'].get('cfg_size', None)
     if cfg_size_fielddef is not None:
-        cfg_size = get_field(config['decode'], HARDWARE.ESP, 'cfg_size', cfg_size_fielddef, raw=True, ignoregroup=True)
+        cfg_size = get_field(config['decode'], Esp.ESP, 'cfg_size', cfg_size_fielddef, raw=True, ignoregroup=True)
         # read size should be same as definied in setting
         if cfg_size > config['info']['template_size']:
             # may be processed
@@ -44,21 +44,21 @@ def bin2mapping(config, raw=False):
     # get/calc crc
     cfg_crc_fielddef = config['info']['template'].get('cfg_crc', None)
     if cfg_crc_fielddef is not None:
-        cfg_crc = get_field(config['decode'], HARDWARE.ESP, 'cfg_crc', cfg_crc_fielddef, raw=True, ignoregroup=True)
+        cfg_crc = get_field(config['decode'], Esp.ESP, 'cfg_crc', cfg_crc_fielddef, raw=True, ignoregroup=True)
     else:
         cfg_crc = get_settingcrc(config['decode'][:config['info']['template_size']])
 
     # get/calc crc32
     cfg_crc32_fielddef = config['info']['template'].get('cfg_crc32', None)
     if cfg_crc32_fielddef is not None:
-        cfg_crc32 = get_field(config['decode'], HARDWARE.ESP, 'cfg_crc32', cfg_crc32_fielddef, raw=True, ignoregroup=True)
+        cfg_crc32 = get_field(config['decode'], Esp.ESP, 'cfg_crc32', cfg_crc32_fielddef, raw=True, ignoregroup=True)
     else:
         cfg_crc32 = get_settingcrc32(config['decode'][:config['info']['template_size']])
 
     # get config timestamp
     cfg_timestamp_fielddef = config['info']['template'].get('cfg_timestamp', None)
     if cfg_timestamp_fielddef is not None:
-        cfg_timestamp = get_field(config['decode'], HARDWARE.ESP, 'cfg_timestamp', cfg_timestamp_fielddef, raw=True, ignoregroup=True)
+        cfg_timestamp = get_field(config['decode'], Esp.ESP, 'cfg_timestamp', cfg_timestamp_fielddef, raw=True, ignoregroup=True)
     else:
         cfg_timestamp = int(time.time())
 
@@ -71,9 +71,9 @@ def bin2mapping(config, raw=False):
 
     # get valuemapping
     if raw:
-        valuemapping = get_field(config['decode'], config['info']['hardware'], None, (HARDWARE.ESP, config['info']['template'], 0, (None, None, (VIRTUAL, None))), ignoregroup=True, converter=False)
+        valuemapping = get_field(config['decode'], config['info']['hardware'], None, (Esp.ESP, config['info']['template'], 0, (None, None, (VIRTUAL, None))), ignoregroup=True, converter=False)
     else:
-        valuemapping = get_field(config['decode'], config['info']['hardware'], None, (HARDWARE.ESP, config['info']['template'], 0, (None, None, (VIRTUAL, None))), ignoregroup=False)
+        valuemapping = get_field(config['decode'], config['info']['hardware'], None, (Esp.ESP, config['info']['template'], 0, (None, None, (VIRTUAL, None))), ignoregroup=False)
         # remove keys having empty object
         if valuemapping is not None:
             for key in {k: v for k, v in valuemapping.items() if isinstance(v, (dict, list, tuple)) and len(valuemapping[k]) == 0}:
@@ -122,7 +122,7 @@ def bin2mapping(config, raw=False):
                                                            'id':hex(config['info']['version'])}})
     cfg_hardware_def = config['info']['template'].get('config_version', None)
     if cfg_hardware_def is not None:
-        cfg_hardware = get_field(config['decode'], HARDWARE.ESP, 'config_version', cfg_hardware_def, raw=True, ignoregroup=True)
+        cfg_hardware = get_field(config['decode'], Esp.ESP, 'config_version', cfg_hardware_def, raw=True, ignoregroup=True)
         valuemapping['header']['data'].update({'hardware': HARDWARE.str(cfg_hardware)})
 
     return valuemapping
