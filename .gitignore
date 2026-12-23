@@ -1,16 +1,21 @@
-# local conf files
+# local conf files and tasmota data files
 *.conf
-*.dmp
-*.bin
-*.json
-/build-executables/build/
-/build-executables/dist/
+/*.dmp
+/*.bin
+/*.json
 
-# pyinstaller
+# python
 __pycache__/
-
-# pypi setup
+*.py[cod]
 /dist/
-/*.egg-info/
 /build/
-/.venv/
+/*.egg-info/
+/.venv
+
+# tooling
+/.tox/
+/.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+/.neurobonce/
