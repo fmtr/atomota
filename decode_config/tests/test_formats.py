@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from decode_config import core
+from decode_config import core, state
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def args(monkeypatch):
         password=None,
         fulltopic=None,
     )
-    monkeypatch.setattr(core, "ARGS", namespace)
+    monkeypatch.setattr(state, "ARGS", namespace)
     return namespace
 
 

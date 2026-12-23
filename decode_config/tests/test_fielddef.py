@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from decode_config import core
+from decode_config import core, state
 
 
 ESP82 = core.Hardware.ESP82
@@ -15,7 +15,7 @@ ESP82 = core.Hardware.ESP82
 def args(monkeypatch):
     """Empty argument namespace replacing the module global."""
     namespace = argparse.Namespace(jsonhidepw=False)
-    monkeypatch.setattr(core, "ARGS", namespace)
+    monkeypatch.setattr(state, "ARGS", namespace)
     return namespace
 
 
@@ -23,7 +23,7 @@ def args(monkeypatch):
 def config(monkeypatch):
     """Runtime configuration with an empty template replacing the module global."""
     runtime = {"valuemapping": {}, "info": {"template": {}}}
-    monkeypatch.setattr(core, "CONFIG", runtime)
+    monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
 
@@ -38,7 +38,7 @@ def textpool(monkeypatch):
             }
         },
     }
-    monkeypatch.setattr(core, "CONFIG", runtime)
+    monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
 

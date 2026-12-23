@@ -5,14 +5,14 @@ import struct
 
 import pytest
 
-from decode_config import core
+from decode_config import core, state
 
 
 @pytest.fixture
 def args(monkeypatch):
     """Empty argument namespace replacing the module global."""
     namespace = argparse.Namespace(jsonhidepw=False)
-    monkeypatch.setattr(core, "ARGS", namespace)
+    monkeypatch.setattr(state, "ARGS", namespace)
     return namespace
 
 
@@ -20,7 +20,7 @@ def args(monkeypatch):
 def config(monkeypatch):
     """Empty runtime configuration replacing the module global."""
     runtime = {"valuemapping": {}, "info": {"template": {}}}
-    monkeypatch.setattr(core, "CONFIG", runtime)
+    monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
 
