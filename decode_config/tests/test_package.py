@@ -26,6 +26,16 @@ def test_exit_codes_are_unique():
     assert len(codes) == len(set(codes))
 
 
+@pytest.mark.parametrize("code", list(core.ExitCode))
+def test_every_exit_code_has_a_message(code):
+    assert code.message
+
+
+@pytest.mark.parametrize("log_type", ["INFO", "WARNING", "ERROR"])
+def test_log_types_are_plain_strings(log_type):
+    assert core.LogType(log_type) == log_type
+
+
 @pytest.mark.parametrize("constant", ["CONFIG_FILE_XOR", "BINARYFILE_MAGIC"])
 def test_tasmota_constants_present(constant):
     assert isinstance(getattr(core, constant), int)

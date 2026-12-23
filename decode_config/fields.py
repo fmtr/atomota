@@ -7,7 +7,7 @@ from decode_config.constants import INTERNAL, SETTINGVAR, STR_CODING, VIRTUAL
 from decode_config.converters import cmnd_converter, read_converter, write_converter
 from decode_config.errors import ExitCode
 from decode_config.fielddef import bitsread, get_fielddef, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_strindex, get_subfielddef, validate_value
-from decode_config.hardware import HARDWARE
+from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, lineno, log
 from decode_config.unishox import Unishox
 from decode_config import state
@@ -443,7 +443,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                 try:
                     set_max = get_strindex(hardware, 'SET_MAX')
                 except (KeyError, ValueError, TypeError):
-                    set_max = state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(HARDWARE.ESP)].index('SET_MAX')
+                    set_max = state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(Esp.ESP)].index('SET_MAX')
                 if len(sarray) >= set_max:
                     delrange = len(sarray) - set_max
                     if delrange > 0:

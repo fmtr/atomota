@@ -8,7 +8,7 @@ import pytest
 from decode_config import core, state
 
 
-ESP82 = core.Hardware.ESP82
+ESP82 = core.Esp.ESP82
 
 
 @pytest.fixture
