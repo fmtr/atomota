@@ -13,6 +13,7 @@ from decode_config.hardware import HARDWARE, Hardware, Esp
 from decode_config.helpers import float32read, passwordread, passwordwrite, pick_fields, safe_eval
 from decode_config.logs import LogType, lineno, log, shorthelp
 from decode_config.mapping import bin2mapping, mapping2bin, mapping2cmnd
+from decode_config.models import ConfigInfo, Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
 from decode_config.net import get_content_type, get_http_parts, get_mqtt_parts, make_url, mask_password
 from decode_config.settingfiles import drvfile2json, json2drvfile, load_tasmotaconfig, mapping2setting, setting2files, setting2mapping, settingfile_decode, settingfile_fielddef
 from decode_config.settings import SETTINGS, check_setting_definition

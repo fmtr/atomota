@@ -113,22 +113,22 @@ def test_match_tests_a_setting_against_the_config_hardware(setting_hardware, con
 
 def test_get_config_info_reads_version_and_template(config):
     info = config["info"]
-    assert info["version"] == 0x10010001
-    assert info["template_version"] == 0x10010001
-    assert info["template_size"] == 0x1000
-    assert info["hardware"] == 0
-    assert info["template"] is settings.SETTING_16_1_0_1
+    assert info.version == 0x10010001
+    assert info.template_version == 0x10010001
+    assert info.template_size == 0x1000
+    assert info.hardware == 0
+    assert info.template is settings.SETTING_16_1_0_1
 
 
 def test_get_config_info_selects_the_newest_template_not_newer_than_the_data(make_config):
     info = make_config(version=0x10000006)["info"]
-    assert info["version"] == 0x10000006
-    assert info["template_version"] == 0x10000005
-    assert info["template_size"] == 0x1000
+    assert info.version == 0x10000006
+    assert info.template_version == 0x10000005
+    assert info.template_size == 0x1000
 
 
 def test_get_config_info_reads_the_hardware_index(make_config):
-    assert make_config(hardware_index=3)["info"]["hardware"] == 3
+    assert make_config(hardware_index=3)["info"].hardware == 3
 
 
 def test_get_config_info_rejects_an_unknown_hardware_index(make_config):

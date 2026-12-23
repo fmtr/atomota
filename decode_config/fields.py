@@ -72,10 +72,10 @@ def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
         try:
             if unpackedvalue[0][0] == 0 and \
                unpackedvalue[0][1] != 0 and \
-               state.CONFIG['info']['template']['flag4'][1]['compress_rules_cpu'] and \
+               state.CONFIG['info'].template['flag4'][1]['compress_rules_cpu'] and \
                fieldname == 'rules':
                 compressed_str = True
-            if state.CONFIG['info']['template']['scripting_compressed'] and \
+            if state.CONFIG['info'].template['scripting_compressed'] and \
                state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1 and \
                fieldname == 'script':
                 compressed_str = True
@@ -443,7 +443,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                 try:
                     set_max = get_strindex(hardware, 'SET_MAX')
                 except (KeyError, ValueError, TypeError):
-                    set_max = state.CONFIG['info']['template'][SETTINGVAR][HARDWARE.hstr(Esp.ESP)].index('SET_MAX')
+                    set_max = state.CONFIG['info'].template[SETTINGVAR][HARDWARE.hstr(Esp.ESP)].index('SET_MAX')
                 if len(sarray) >= set_max:
                     delrange = len(sarray) - set_max
                     if delrange > 0:

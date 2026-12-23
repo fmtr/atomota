@@ -92,7 +92,7 @@ def test_config_settings_size_subtracts_the_header_from_the_stored_size():
 
 def test_get_templatesizes_returns_every_template_size_once():
     sizes = core.get_templatesizes()
-    assert sorted(sizes) == sorted({config[1] for config in core.SETTINGS})
+    assert sorted(sizes) == sorted({template.size for template in core.SETTINGS})
     assert all(size > 0 for size in sizes)
 
 

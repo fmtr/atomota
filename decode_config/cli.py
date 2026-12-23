@@ -72,7 +72,7 @@ def output_tasmotacmnds(tasmotacmnds):
         for cmnd in sorted(cmnds, key=lambda cmnd: [int(c) if c.isdigit() else c for c in re.split(r'(\d+)', cmnd)]) if sort_ else cmnds:
             print(f"{' ' * state.ARGS.cmndindent}{cmnd}")
 
-    groups = get_grouplist(state.CONFIG['info']['template'])
+    groups = get_grouplist(state.CONFIG['info'].template)
 
     if state.ARGS.cmndgroup:
         for group in groups:
@@ -361,7 +361,7 @@ def parseargs():
                         choices=output_formats,
                         default=DEFAULTS['common']['outputformat'],
                         help=f"display output format (default: '{DEFAULTS['common']['outputformat']}')")
-    groups = get_grouplist(SETTINGS[0][2])
+    groups = get_grouplist(SETTINGS[0].settings)
     if VIRTUAL in groups:
         groups.remove(VIRTUAL)
     groups.append('Settings')
@@ -526,14 +526,14 @@ def main():
 
     # check version compatibility
     if 'info' in state.CONFIG:
-        if state.CONFIG['info']['version'] is not None:
+        if state.CONFIG['info'].version is not None:
             if state.ARGS.verbose or state.ARGS.version is not None:
                 source_label = 'Device ' if state.ARGS.httpsource is not None else 'Data ' if state.ARGS.mqttsource is not None else 'File '
                 source_name = state.ARGS.httpsource if state.ARGS.httpsource is not None else state.ARGS.mqttsource if state.ARGS.mqttsource is not None else state.ARGS.filesource
-                log(msg=f"{source_label}'{source_name}' is using Tasmota v{get_versionstr(state.CONFIG['info']['version'])} on {HARDWARE.str(state.CONFIG['info']['hardware'])}",
+                log(msg=f"{source_label}'{source_name}' is using Tasmota v{get_versionstr(state.CONFIG['info'].version)} on {HARDWARE.str(state.CONFIG['info'].hardware)}",
                     type_=LogType.INFO if state.ARGS.version is None else None)
-            supported_version = sorted(SETTINGS, key=lambda s: s[0], reverse=True)[0][0]
-            if state.CONFIG['info']['version'] > supported_version and not state.ARGS.ignorewarning:
+            supported_version = sorted(SETTINGS, key=lambda s: s.version, reverse=True)[0].version
+            if state.CONFIG['info'].version > supported_version and not state.ARGS.ignorewarning:
                 try:
                     columns = os.get_terminal_size()[0]
                 except OSError:
@@ -551,7 +551,7 @@ def main():
                     "in the configuration structure, you may able to use the developer version of this "
                     "program from https://github.com/tasmota/decode-config/tree/development.", \
                     columns - 16)) \
-                    .format(get_versionstr(state.CONFIG['info']['version']), get_versionstr(supported_version)),
+                    .format(get_versionstr(state.CONFIG['info'].version), get_versionstr(supported_version)),
                     type_=LogType.WARNING)
 
     if state.ARGS.version is None:

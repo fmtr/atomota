@@ -6,6 +6,7 @@ from decode_config.errors import ExitCode
 from decode_config.fields import get_field
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import lineno, log
+from decode_config.models import ConfigInfo
 from decode_config.settings import SETTINGS
 from decode_config.settings.legacy import SETTING_6_2_1
 def get_templatesizes():
@@ -17,7 +18,7 @@ def get_templatesizes():
     """
     sizes = []
     for cfg in SETTINGS:
-        sizes.append(cfg[1])
+        sizes.append(cfg.size)
     # return unique sizes only (remove duplicates)
     return list(set(sizes))
 
@@ -42,9 +43,9 @@ def get_config_info(decode_cfg):
 
     # identify hardware (config_version)
     config_version = HARDWARE.config_versions.index(Esp.ESP82)  # default legacy
-    for cfg in sorted(SETTINGS, key=lambda s: s[0], reverse=True):
-        if version >= cfg[0]:
-            fielddef = cfg[2].get('config_version', None)
+    for cfg in sorted(SETTINGS, key=lambda s: s.version, reverse=True):
+        if version >= cfg.version:
+            fielddef = cfg.settings.get('config_version', None)
             if fielddef is not None:
                 config_version = get_field(decode_cfg, Esp.ESP, 'config_version', fielddef, raw=True, ignoregroup=True)
                 if config_version >= len(HARDWARE.config_versions):
@@ -52,23 +53,23 @@ def get_config_info(decode_cfg):
                     config_version = HARDWARE.config_versions.index(Esp.ESP82)
             break
     # search setting definition for hardware top-down
-    for cfg in sorted(SETTINGS, key=lambda s: s[0], reverse=True):
-        if version >= cfg[0]:
-            template_version = cfg[0]
-            size = cfg[1]
-            setting = cfg[2]
+    for cfg in sorted(SETTINGS, key=lambda s: s.version, reverse=True):
+        if version >= cfg.version:
+            template_version = cfg.version
+            size = cfg.size
+            setting = cfg.settings
             break
 
     if setting is None:
         log(ExitCode.UNSUPPORTED_VERSION, f"Tasmota configuration version v{get_versionstr(version)} not supported", line=lineno())
 
-    return {
-        'hardware': config_version,
-        'version': version,
-        'template_version': template_version,
-        'template_size': size,
-        'template': setting
-        }
+    return ConfigInfo(
+        hardware=config_version,
+        version=version,
+        template_version=template_version,
+        template_size=size,
+        template=setting,
+        )
 
 def get_versionstr(version):
     """
@@ -128,7 +129,7 @@ def get_settingcrc(dobj):
     """
     crc = 0
     config_info = get_config_info(dobj)
-    for i in range(0, config_info['template_size']):
+    for i in range(0, config_info.template_size):
         if i not in [14, 15]: # Skip crc
             byte_ = dobj[i]
             crc += byte_ * (i+1)
