@@ -6,12 +6,22 @@ import pytest
 
 import decode_config
 from decode_config import constants
+from decode_config.api import decode
+from decode_config.backuprestore import backup, restore
 from decode_config.errors import ExitCode
 from decode_config.logs import LogType
+from decode_config.options import Options
 
 
 def test_package_has_docstring():
     assert decode_config.__doc__
+
+
+def test_package_exports_the_api():
+    assert decode_config.Options is Options
+    assert decode_config.decode is decode
+    assert decode_config.backup is backup
+    assert decode_config.restore is restore
 
 
 def test_exit_code_is_int_enum():

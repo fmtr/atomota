@@ -10,6 +10,7 @@ from decode_config.formats import FileType, get_filetype, get_jsonstr, make_file
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, lineno, log
 from decode_config.mapping import mapping2bin
+from decode_config.options import SourceKind
 from decode_config.transports.http import push_http
 from decode_config.transports.mqtt import push_mqtt
 from decode_config import state
@@ -44,7 +45,7 @@ def backup(backupfile, backupfileformat, config):
     def backup_json(backup_filename, config):
         # do json file write
         with open(backup_filename, "w", encoding=STR_CODING) as backupfp:
-            backupfp.write(get_jsonstr(config['groupmapping'], state.ARGS.jsonsort, state.ARGS.jsonindent, state.ARGS.jsoncompact, state.ARGS.jsonheader))
+            backupfp.write(get_jsonstr(config['groupmapping'], state.OPTIONS.jsonsort, state.OPTIONS.jsonindent, state.OPTIONS.jsoncompact, state.OPTIONS.jsonheader))
 
     backups = {
         FileType.DMP.lower():("Tasmota", FileType.DMP, backup_dmp),
@@ -62,8 +63,8 @@ def backup(backupfile, backupfileformat, config):
         backupfileformat = FileType.JSON
 
     dryrun = ""
-    if state.ARGS.dryrun:
-        if state.ARGS.verbose:
+    if state.OPTIONS.dryrun:
+        if state.OPTIONS.verbose:
             log(msg="Do not write backup files for dry run", type_=LogType.INFO)
         dryrun = SIMULATING
 
@@ -72,16 +73,16 @@ def backup(backupfile, backupfileformat, config):
         _backup = backups[backupfileformat.lower()]
         fileformat = _backup[0]
         backup_filename = make_filename(backupfile, _backup[1], config['valuemapping'])
-        if state.ARGS.verbose:
+        if state.OPTIONS.verbose:
             log(msg=f"{dryrun}Writing backup file '{backup_filename}' ({fileformat} format)", type_=LogType.INFO)
-        if not state.ARGS.dryrun:
+        if not state.OPTIONS.dryrun:
             try:
                 _backup[2](backup_filename, config)
             except (OSError, ValueError, TypeError, struct.error) as err:
                 log(ExitCode.INTERNAL_ERROR, f"'{backup_filename}' {err}", line=lineno())
 
-    if fileformat is not None and (state.ARGS.verbose or ((state.ARGS.backupfile is not None or state.ARGS.restorefile is not None) and not state.ARGS.output)):
-        log(msg=f"{dryrun}Backup successful to '{backup_filename}' ({fileformat} format)", type_=LogType.INFO if state.ARGS.verbose else None)
+    if fileformat is not None:
+        log(msg=f"{dryrun}Backup successful to '{backup_filename}' ({fileformat} format)", type_=LogType.INFO)
 
 def restore(restorefile, backupfileformat, config):
     """
@@ -104,10 +105,9 @@ def restore(restorefile, backupfileformat, config):
 
     def log_restore_result(msg):
         """
-        Log a restore result message if verbose or if a restore/backup file is used without output requested
+        Log a restore result message
         """
-        if state.ARGS.verbose or ((state.ARGS.backupfile is not None or state.ARGS.restorefile is not None) and not state.ARGS.output):
-            log(msg=msg, type_=LogType.INFO if state.ARGS.verbose else None)
+        log(msg=msg, type_=LogType.INFO)
 
     def load_restorefile():
         """
@@ -122,7 +122,7 @@ def restore(restorefile, backupfileformat, config):
         jsonconfig = None
 
         if filetype == FileType.DMP:
-            if state.ARGS.verbose:
+            if state.OPTIONS.verbose:
                 log(msg=f"Reading restore file '{restorefilename}' (Tasmota format)", type_=LogType.INFO)
             try:
                 with open(restorefilename, "rb") as restorefp:
@@ -134,7 +134,7 @@ def restore(restorefile, backupfileformat, config):
                 new_encode_cfg = new_encode_cfg[16:]
 
         elif filetype == FileType.BIN:
-            if state.ARGS.verbose:
+            if state.OPTIONS.verbose:
                 log(msg=f"Reading restore file '{restorefilename}' (Binary format)", type_=LogType.INFO)
             try:
                 with open(restorefilename, "rb") as restorefp:
@@ -157,7 +157,7 @@ def restore(restorefile, backupfileformat, config):
                 new_encode_cfg = decrypt_encrypt(decode_cfg, has_header=(len(decode_cfg) > config['info'].template_size))
 
         elif filetype in (FileType.JSON, FileType.INVALID_JSON):
-            if state.ARGS.verbose:
+            if state.OPTIONS.verbose:
                 log(msg=f"Reading restore file '{restorefilename}' (JSON format)", type_=LogType.INFO)
             try:
                 with open(restorefilename, "r", encoding=STR_CODING) as restorefp:
@@ -189,8 +189,9 @@ def restore(restorefile, backupfileformat, config):
         @param jsonconfig:
             JSON data of the restore file or None if the restore file is not a JSON file
         """
-        restore_source_type = "File" if state.ARGS.filesource is not None else "Device" if state.ARGS.httpsource is not None else "Data"
-        restore_source_name = state.ARGS.filesource if state.ARGS.filesource is not None else state.ARGS.httpsource if state.ARGS.httpsource is not None else state.ARGS.mqttsource
+        kind = state.OPTIONS.source_kind
+        restore_source_type = "File" if kind is SourceKind.FILE else "Device" if kind is SourceKind.HTTP else "Data"
+        restore_source_name = state.OPTIONS.source
 
         # Platform compatibility check
         if filetype in (FileType.DMP, FileType.BIN):
@@ -227,37 +228,35 @@ def restore(restorefile, backupfileformat, config):
         dryrun = ""
         error_code = 0
         error_str = ""
-        if state.ARGS.dryrun:
-            if state.ARGS.verbose:
+        if state.OPTIONS.dryrun:
+            if state.OPTIONS.verbose:
                 log(msg="Configuration data changed but leaving untouched, simulating writes for dry run", type_=LogType.INFO)
             dryrun = SIMULATING
 
-        if state.ARGS.httpsource is not None or state.ARGS.mqttsource is not None:
+        if state.OPTIONS.source_kind is not SourceKind.FILE:
             # write config direct to device via http or mqtt
-            if state.ARGS.httpsource is not None:
-                target, push = state.ARGS.httpsource, push_http
-            else:
-                target, push = state.ARGS.mqttsource, push_mqtt
-            if not state.ARGS.dryrun:
-                if state.ARGS.verbose:
+            target = state.OPTIONS.source
+            push = push_http if state.OPTIONS.source_kind is SourceKind.HTTP else push_mqtt
+            if not state.OPTIONS.dryrun:
+                if state.OPTIONS.verbose:
                     log(msg=f"{dryrun}Push new data to '{target}' using restore file '{restorefilename}'", type_=LogType.INFO)
                 error_code, error_str = push(new_encode_cfg)
             if error_code:
                 log(ExitCode.UPLOAD_CONFIG_ERROR, f"Config data upload failed - {error_str}", line=lineno())
             else:
                 log_restore_result(f"{dryrun}Restore successful to device '{target}' from '{restorefilename}'")
+            return
 
-        elif state.ARGS.filesource is not None:
-            # write config from a file
-            if state.ARGS.verbose:
-                log(msg=f"{dryrun}Write new data to file '{state.ARGS.filesource}' using restore file '{restorefilename}'", type_=LogType.INFO)
-            if not state.ARGS.dryrun:
-                try:
-                    with open(state.ARGS.filesource, "wb") as outputfile:
-                        outputfile.write(new_encode_cfg)
-                except OSError as err:
-                    log(ExitCode.INTERNAL_ERROR, f"'{state.ARGS.filesource}' {err}", line=lineno())
-            log_restore_result(f"{dryrun}Restore successful to file '{state.ARGS.filesource}' from '{restorefilename}'")
+        # write config from a file
+        if state.OPTIONS.verbose:
+            log(msg=f"{dryrun}Write new data to file '{state.OPTIONS.source}' using restore file '{restorefilename}'", type_=LogType.INFO)
+        if not state.OPTIONS.dryrun:
+            try:
+                with open(state.OPTIONS.source, "wb") as outputfile:
+                    outputfile.write(new_encode_cfg)
+            except OSError as err:
+                log(ExitCode.INTERNAL_ERROR, f"'{state.OPTIONS.source}' {err}", line=lineno())
+        log_restore_result(f"{dryrun}Restore successful to file '{state.OPTIONS.source}' from '{restorefilename}'")
 
     new_encode_cfg, jsonconfig = load_restorefile()
     if new_encode_cfg is None:
@@ -273,10 +272,10 @@ def restore(restorefile, backupfileformat, config):
 
     check_restore_compatibility(new_decode_cfg, jsonconfig)
 
-    if state.ARGS.verbose:
+    if state.OPTIONS.verbose:
         # get binary header and template to use
         log(msg=f"Config file contains data of Tasmota v{get_versionstr(config['info'].version)}", type_=LogType.INFO)
-    if state.ARGS.forcerestore or new_encode_cfg != config['encode']:
+    if state.OPTIONS.forcerestore or new_encode_cfg != config['encode']:
         write_restore(new_encode_cfg)
     else:
         state.EXIT_CODE = ExitCode.RESTORE_SKIPPED

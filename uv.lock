@@ -138,15 +138,6 @@ wheels = [
 ]
 
 [[package]]
-name = "configargparse"
-version = "1.10.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/14/94/269624ec6e8fc8fd5ab6a81c208aea9e02327b8874f9bc254f5379d5a2ec/configargparse-1.10.2.tar.gz", hash = "sha256:2deb0b3d6d46ff6e3218fcd350127507c5e3c11e21c8072a9fb24531dfc9bd4a", size = 106352, upload-time = "2026-11-19T23:29:10.608Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e2/b3/1650a06626a382e6c34c8bc8684dfb0daa3f8a03fffd5b7fa10a416a8e12/configargparse-1.10.2-py3-none-any.whl", hash = "sha256:926e28ca8262f066dfeb6585e227a78f01bd3d7f3fb63fad1c8045c5da1401ac", size = 49710, upload-time = "2026-11-19T23:29:09.314Z" },
-]
-
-[[package]]
 name = "corio"
 version = "2.22.4"
 source = { editable = "../corio" }
@@ -671,7 +662,6 @@ name = "decode-config"
 version = "16.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "configargparse" },
     { name = "corio", extra = ["dm"] },
     { name = "paho-mqtt" },
     { name = "requests" },
@@ -684,7 +674,6 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "configargparse" },
     { name = "corio", extras = ["dm"], editable = "../corio" },
     { name = "corio", extras = ["test"], marker = "extra == 'test'", editable = "../corio" },
     { name = "paho-mqtt" },

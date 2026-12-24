@@ -1,6 +1,5 @@
 """Behaviour tests for the settings helper functions."""
 
-import argparse
 import struct
 
 import pytest
@@ -10,15 +9,16 @@ from decode_config.constants import HIDDEN_PASSWORD
 from decode_config.converters import isscript, rulesread, ruleswrite, scriptread, scriptwrite
 from decode_config.hardware import HARDWARE
 from decode_config.helpers import float32read, passwordread, passwordwrite, safe_eval
+from decode_config.options import Options
 from decode_config.tests.support import fielddef
 
 
 @pytest.fixture
 def args(monkeypatch):
-    """Empty argument namespace replacing the module global."""
-    namespace = argparse.Namespace(jsonhidepw=False)
-    monkeypatch.setattr(state, "ARGS", namespace)
-    return namespace
+    """Default options replacing the module global."""
+    options = Options()
+    monkeypatch.setattr(state, "OPTIONS", options)
+    return options
 
 
 @pytest.fixture

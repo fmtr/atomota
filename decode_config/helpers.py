@@ -26,7 +26,7 @@ def passwordread(value):
     """
     Password read helper
     """
-    return HIDDEN_PASSWORD if state.ARGS.jsonhidepw else value
+    return HIDDEN_PASSWORD if state.OPTIONS.jsonhidepw else value
 
 def passwordwrite(value):
     """

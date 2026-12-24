@@ -1,6 +1,5 @@
 """Diagnostic output and exit-code bookkeeping."""
 
-import os.path
 import sys
 from enum import StrEnum
 from decode_config.errors import ExitCode
@@ -60,34 +59,16 @@ def log(status=ExitCode.OK, msg="end", type_=LogType.ERROR, src=None, doexit=Non
 
     if src is not None:
         msg = f'{src} ({msg})'
-    message(msg, type_=type_ if status != ExitCode.OK else LogType.INFO if state.ARGS.version is None else None, status=status, line=line)
+    message(msg, type_=type_ if status != ExitCode.OK else LogType.INFO, status=status, line=line)
     if status:
         # keep the last error/warning/restore skipped status - plain messages (status 0 or None) must not reset it
         state.EXIT_CODE = status
     if LogType.INFO == type_ and doexit is None:
         doexit = False
     if LogType.WARNING == type_:
-        doexit = not state.ARGS.ignorewarning
+        doexit = not state.OPTIONS.ignorewarning
     if LogType.ERROR == type_ and doexit is None:
         doexit = True
     if doexit:
         log(msg=f"Premature exit - #{status} {status.message}", type_=None, status=None, line=None)
         sys.exit(status)    # not EXIT_CODE: the log() call above has reset it to None (status=None)
-
-
-def shorthelp(doexit=True):
-    """
-    Show short help (usage) only - ued by own -h handling
-
-    @param doexit:
-        sys.exit with OK if True
-    """
-    print(state.PARSER.description)
-    print()
-    state.PARSER.print_usage()
-    print()
-    prog = os.path.basename(sys.argv[0])
-    print(f"For advanced help use '{prog} -H' or '{prog} --full-help'")
-    print()
-    if doexit:
-        sys.exit(ExitCode.OK)

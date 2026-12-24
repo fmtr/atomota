@@ -1,6 +1,5 @@
 """Behaviour tests for the file, name and transport formatting helpers."""
 
-import argparse
 import struct
 import types
 
@@ -12,26 +11,23 @@ from decode_config.constants import BINARYFILE_MAGIC, DEFAULT_PORT_HTTP, DEFAULT
 from decode_config.formats import FileType, get_filetype, get_grouplist, get_jsonstr, make_filename
 from decode_config.hardware import Esp
 from decode_config.net import get_content_type, get_http_parts, get_mqtt_parts, make_url, mask_password
+from decode_config.options import Options
 from decode_config.tests.support import fielddef
 from decode_config.transports.mqtt import mqtt_maketopic
 
 
 @pytest.fixture
 def args(monkeypatch):
-    """Argument namespace with the source options used by the name helpers."""
-    namespace = argparse.Namespace(
+    """Options with the source settings used by the name helpers."""
+    options = Options(
         extension=True,
-        httpsource=None,
-        mqttsource=None,
-        filesource=None,
         jsonindent=-1,
         port=None,
-        username=None,
         password=None,
-        fulltopic=None,
+        fulltopic="",
     )
-    monkeypatch.setattr(state, "ARGS", namespace)
-    return namespace
+    monkeypatch.setattr(state, "OPTIONS", options)
+    return options
 
 
 @pytest.mark.parametrize(
@@ -222,7 +218,7 @@ def test_mqtt_maketopic_builds_stat_and_command_topics(topic, prefix, cmnd, resu
 
 
 def test_get_http_parts_reads_a_plain_host(args):
-    args.httpsource = "10.0.0.1"
+    args.source = "10.0.0.1"
     args.port = 8080
     args.username = "admin"
     args.password = "secret"
@@ -230,22 +226,22 @@ def test_get_http_parts_reads_a_plain_host(args):
 
 
 def test_get_http_parts_reads_an_url_with_credentials(args):
-    args.httpsource = "https://user:pass@tasmota:8443"
+    args.source = "https://user:pass@tasmota:8443"
     assert get_http_parts() == ("https", "tasmota", 8443, "user", "pass")
 
 
 def test_get_http_parts_falls_back_to_the_scheme_default_port(args):
-    args.httpsource = "http://tasmota"
+    args.source = "http://tasmota"
     assert get_http_parts()[2] == DEFAULT_PORT_HTTP
 
 
 def test_get_mqtt_parts_reads_an_url_with_topic_and_credentials(args):
-    args.mqttsource = "mqtts://broker:1884/deep/topic"
+    args.source = "mqtts://broker:1884/deep/topic"
     args.fulltopic = "devices/ignored"
     assert get_mqtt_parts()[:4] == ("mqtts", "broker", 1884, "deep/topic")
 
 
 def test_get_mqtt_parts_uses_the_fulltopic_option_when_the_url_has_none(args):
-    args.mqttsource = "mqtt://broker"
+    args.source = "mqtt://broker"
     args.fulltopic = "devices/tasmota"
     assert get_mqtt_parts()[:4] == ("mqtt", "broker", DEFAULT_PORT_MQTT, "devices/tasmota")

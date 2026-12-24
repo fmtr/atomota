@@ -16,3 +16,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
+
+from decode_config.api import decode
+from decode_config.backuprestore import backup, restore
+from decode_config.options import Options
