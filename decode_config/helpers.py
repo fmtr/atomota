@@ -51,15 +51,3 @@ def safe_eval(expression, scope):
     scope = dict(scope)
     scope['__builtins__'] = EVAL_BUILTINS
     return eval(expression, scope)     # pylint: disable=eval-used
-
-def pick_fields(fields, namespace):
-    """
-    Pick the variables named in the comma separated string <fields> from <namespace>
-
-    @return:
-        value for a single name, tuple of values for several names
-    """
-    names = [name.strip() for name in fields.split(',')]
-    if len(names) == 1:
-        return namespace[names[0]]
-    return tuple(namespace[name] for name in names)

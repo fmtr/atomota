@@ -7,8 +7,7 @@ import re
 import struct
 from enum import StrEnum
 from decode_config.codec import config_has_settings_header, get_templatesizes, get_versionstr
-from decode_config.constants import BINARYFILE_MAGIC, SETTINGVAR
-from decode_config.fielddef import get_fielddef
+from decode_config.constants import BINARYFILE_MAGIC
 from decode_config.net import get_http_parts
 from decode_config.transports.http import get_tasmotahostname
 from decode_config import state
@@ -53,28 +52,18 @@ def get_jsonstr(configmapping, jsonsort, jsonindent, jsoncompact, jsonheader=Tru
 
 def get_grouplist(setting):
     """
-    Get all avilable group definition from setting
-
-    @return:
-        configargparse.parse_args() result
+    All group names used by the settings of a template, sorted
     """
     groups = set()
 
-    for name in setting:
-        if name != SETTINGVAR:
-            dev = setting[name]
-            format_, group = get_fielddef(dev, fields="format_, group")
-            if group is not None and len(group) > 0:
-                groups.add(group.title())
-            if isinstance(format_, dict):
-                subgroups = get_grouplist(format_)
-                if subgroups is not None and len(subgroups) > 0:
-                    for group in subgroups:
-                        groups.add(group.title())
+    for fielddef in setting.values():
+        group = fielddef.data.command.group if fielddef.data.command else None
+        if group:
+            groups.add(group.title())
+        if isinstance(fielddef.format, dict):
+            groups.update(get_grouplist(fielddef.format))
 
-    groups = list(groups)
-    groups.sort()
-    return groups
+    return sorted(groups)
 
 
 class FileType(StrEnum):

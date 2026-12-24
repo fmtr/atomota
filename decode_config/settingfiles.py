@@ -7,7 +7,7 @@ import struct
 from decode_config.codec import get_cfgcrc32
 from decode_config.constants import STR_CODING, TASM_FILE_JSON_DRIVER
 from decode_config.errors import ExitCode
-from decode_config.fielddef import get_fielddef, get_fieldlength
+from decode_config.fielddef import get_fieldlength
 from decode_config.fields import get_field, set_field
 from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, lineno, log
@@ -40,23 +40,15 @@ def load_tasmotaconfig(filename):
 
 def settingfile_fielddef(config, filename):
     """
-    Get the members definition of a setting file
-
-    @return:
-        (dict of members, struct size) or (None, 0) if file is not defined for the used config
+    Members definition of a setting file and its size, (None, 0) when the file is not defined for the used config
     """
-    try:
-        fielddef = config['info'].template.get(filename, None)
-        if fielddef is not None:
-            hardware, members = get_fielddef(fielddef, fields='hardware, format_')
-            if isinstance(members, dict) and HARDWARE.match(hardware, config['info'].hardware):
-                size = 0
-                for member in members.values():
-                    size = max(size, get_fielddef(member, fields='baseaddr') + get_fieldlength(member))
-                return members, size
-    except (KeyError, TypeError, AttributeError, SyntaxError):
-        pass
-    return None, 0
+    fielddef = config['info'].template.get(filename)
+    if fielddef is None or not isinstance(fielddef.format, dict):
+        return None, 0
+    if not HARDWARE.match(fielddef.hardware, config['info'].hardware):
+        return None, 0
+    size = max((member.address.base + get_fieldlength(member) for member in fielddef.format.values()), default=0)
+    return fielddef.format, size
 
 def settingfile_decode(config, members, raw):
     """

@@ -7,6 +7,7 @@ import types
 import pytest
 
 from decode_config import core, state
+from decode_config.tests.support import fielddef
 
 
 @pytest.fixture
@@ -146,20 +147,19 @@ def test_make_filename_keeps_an_explicit_directory(args):
 
 def test_get_grouplist_collects_and_sorts_the_groups():
     setting = {
-        core.SETTINGVAR: {},
-        "second": (core.Esp.ESP82, "L", 0x08, (None, None, ("beta group", "Cmnd"))),
-        "first": (core.Esp.ESP82, "L", 0x04, (None, None, ("alpha group", "Cmnd"))),
-        "plain": (core.Esp.ESP82, "L", 0x0C, None),
+        "second": fielddef(core.Esp.ESP82, "L", 0x08, (None, None, ("beta group", "Cmnd"))),
+        "first": fielddef(core.Esp.ESP82, "L", 0x04, (None, None, ("alpha group", "Cmnd"))),
+        "plain": fielddef(core.Esp.ESP82, "L", 0x0C, None),
     }
     assert core.get_grouplist(setting) == ["Alpha Group", "Beta Group"]
 
 
 def test_get_grouplist_collects_groups_from_nested_definitions():
     setting = {
-        "outer": (
+        "outer": fielddef(
             core.Esp.ESP82,
             {"inner": (core.Esp.ESP82, "L", 0x04, (None, None, ("nested group", "Cmnd")))},
-            None,
+            0,
             None,
         )
     }
@@ -167,7 +167,7 @@ def test_get_grouplist_collects_groups_from_nested_definitions():
 
 
 def test_get_grouplist_without_groups_is_empty():
-    assert core.get_grouplist({"plain": (core.Esp.ESP82, "L", 0x04, None)}) == []
+    assert core.get_grouplist({"plain": fielddef(core.Esp.ESP82, "L", 0x04, None)}) == []
 
 
 def test_get_jsonstr_keeps_uppercase_top_level_keys(args):

@@ -117,7 +117,8 @@ def test_get_config_info_reads_version_and_template(config):
     assert info.template_version == 0x10010001
     assert info.template_size == 0x1000
     assert info.hardware == 0
-    assert info.template is settings.SETTING_16_1_0_1
+    assert info.template.keys() == settings.SETTING_16_1_0_1.keys() - {core.SETTINGVAR}
+    assert "SET_MAX" in info.textpools["TEXTINDEX_ESP82xx"]
 
 
 def test_get_config_info_selects_the_newest_template_not_newer_than_the_data(make_config):

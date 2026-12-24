@@ -3,14 +3,15 @@
 import copy
 import itertools
 import struct
+
+from decode_config import state
 from decode_config.constants import INTERNAL, SETTINGVAR, STR_CODING, VIRTUAL
 from decode_config.converters import cmnd_converter, read_converter, write_converter
 from decode_config.errors import ExitCode
-from decode_config.fielddef import bitsread, get_fielddef, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_strindex, get_subfielddef, validate_value
-from decode_config.hardware import HARDWARE, Esp
+from decode_config.fielddef import bitsread, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_subfielddef, validate_value
+from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, lineno, log
 from decode_config.unishox import Unishox
-from decode_config import state
 def is_filtergroup(group):
     """
     Check if group is valid on filter
@@ -47,7 +48,11 @@ def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
     @return:
         value read from dobj
     """
-    hardware, format_, bits, bitshift, strindex = get_fielddef(fielddef, fields='hardware, format_, bits, bitshift, strindex')
+    hardware = fielddef.hardware
+    format_ = fielddef.format
+    bits = fielddef.address.bits
+    bitshift = fielddef.address.bitshift
+    strindex = fielddef.strindex
 
     value_ = 0
     unpackedvalue = struct.unpack_from(format_, dobj, addr)
@@ -70,16 +75,16 @@ def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
         # pay attention of compressed strings
         compressed_str = False
         try:
-            if unpackedvalue[0][0] == 0 and \
+            if fieldname == 'rules' and \
+               unpackedvalue[0][0] == 0 and \
                unpackedvalue[0][1] != 0 and \
-               state.CONFIG['info'].template['flag4'][1]['compress_rules_cpu'] and \
-               fieldname == 'rules':
+               'compress_rules_cpu' in state.CONFIG['info'].template['flag4'].format:
                 compressed_str = True
-            if state.CONFIG['info'].template['scripting_compressed'] and \
-               state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1 and \
-               fieldname == 'script':
+            if fieldname == 'script' and \
+               'scripting_compressed' in state.CONFIG['info'].template and \
+               state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1:
                 compressed_str = True
-        except (IndexError, KeyError, TypeError):
+        except (IndexError, KeyError):
             pass
 
         if compressed_str:
@@ -97,7 +102,7 @@ def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
             # get unpacked binary value as stripped string
             str_ = str(unpackedvalue[0], STR_CODING, errors='ignore')
             # split into single or multiple list elements delimted by \0
-            set_max = get_strindex(hardware, 'SET_MAX')
+            set_max = state.CONFIG['info'].text_index(hardware, 'SET_MAX')
             sarray = str_.split('\x00', set_max)
 
         if isinstance(sarray, list):
@@ -142,7 +147,7 @@ def set_fieldvalue(fielddef, dobj, addr, value):
     @return:
         new decrypted binary config data
     """
-    format_ = get_fielddef(fielddef, fields='format_')
+    format_ = fielddef.format
     formatcnt = get_formatcount(format_)
     singletype, bitsize = get_formattype(format_)
     if format_[-1:].lower() not in ['s', 'p', 'f']:
@@ -204,7 +209,12 @@ def get_field(dobj, config_version, fieldname, fielddef, raw=False, addroffset=0
         return valuemapping
 
     # get field definition
-    hardware, format_, baseaddr, strindex, arraydef, group = get_fielddef(fielddef, fields='hardware, format_, baseaddr, strindex, arraydef, group')
+    hardware = fielddef.hardware
+    format_ = fielddef.format
+    baseaddr = fielddef.address.base
+    strindex = fielddef.strindex
+    arraydef = fielddef.data.array
+    group = fielddef.data.command.group if fielddef.data.command else None
 
     # filter hardware
     if not HARDWARE.match(hardware, config_version):
@@ -215,7 +225,7 @@ def get_field(dobj, config_version, fieldname, fielddef, raw=False, addroffset=0
         return valuemapping
 
     # <arraydef> contains a integer list
-    if isinstance(arraydef, list) and len(arraydef) > 0:
+    if arraydef:
         arraymapping = []
         offset = 0
         for i in range(0, arraydef[0]):
@@ -246,22 +256,18 @@ def get_field(dobj, config_version, fieldname, fielddef, raw=False, addroffset=0
         valuemapping = copy.deepcopy(mapping_value)
 
     # a simple value
-    elif isinstance(format_, (str, bool, int, float)):
-        if get_fieldlength(fielddef) != 0:
-            if strindex is not None:
-                value = get_fieldvalue(fieldname, fielddef, dobj, baseaddr, addroffset)
-            else:
-                value = get_fieldvalue(fieldname, fielddef, dobj, baseaddr+addroffset)
-            if converter:
-                readmapping = read_converter(value, fielddef, raw=raw)
-                if readmapping is False:
-                    return valuemapping
-                valuemapping = readmapping
-            else:
-                valuemapping = value
-
-    else:
-        log(ExitCode.INTERNAL_ERROR, f"Wrong mapping format definition: '{format_}'", line=lineno())
+    elif get_fieldlength(fielddef) != 0:
+        if strindex is not None:
+            value = get_fieldvalue(fieldname, fielddef, dobj, baseaddr, addroffset)
+        else:
+            value = get_fieldvalue(fieldname, fielddef, dobj, baseaddr+addroffset)
+        if converter:
+            readmapping = read_converter(value, fielddef, raw=raw)
+            if readmapping is False:
+                return valuemapping
+            valuemapping = readmapping
+        else:
+            valuemapping = value
 
     return valuemapping
 
@@ -293,7 +299,15 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
     if fieldname == SETTINGVAR or fieldname.startswith('/'):    # '/' = setting file definition
         return dobj
 
-    hardware, format_, baseaddr, bits, bitshift, strindex, arraydef, group, writeconverter = get_fielddef(fielddef, fields='hardware, format_, baseaddr, bits, bitshift, strindex, arraydef, group, writeconverter')
+    hardware = fielddef.hardware
+    format_ = fielddef.format
+    baseaddr = fielddef.address.base
+    bits = fielddef.address.bits
+    bitshift = fielddef.address.bitshift
+    strindex = fielddef.strindex
+    arraydef = fielddef.data.array
+    group = fielddef.data.command.group if fielddef.data.command else None
+    writeconverter = fielddef.converter.write
 
     # filter hardware
     if not HARDWARE.match(hardware, config_version):
@@ -308,7 +322,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
         return dobj
 
     # <arraydef> contains a list
-    if isinstance(arraydef, list) and len(arraydef) > 0:
+    if arraydef:
         offset = 0
         try:
             if len(restoremapping) > arraydef[0]:
@@ -339,7 +353,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                 dobj = set_field(dobj, config_version, name, rm_fielddef, restoremap, addroffset=addroffset, filename=filename)
 
     # a simple value
-    elif isinstance(format_, (str, bool, int, float)):
+    else:
         valid = True
         err_text = ""
         errformat = ""
@@ -440,10 +454,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                 # split into separate string values
                 sarray = str_.split('\x00')
                 # limit to SET_MAX
-                try:
-                    set_max = get_strindex(hardware, 'SET_MAX')
-                except (KeyError, ValueError, TypeError):
-                    set_max = state.CONFIG['info'].template[SETTINGVAR][HARDWARE.hstr(Esp.ESP)].index('SET_MAX')
+                set_max = state.CONFIG['info'].text_index(hardware, 'SET_MAX')
                 if len(sarray) >= set_max:
                     delrange = len(sarray) - set_max
                     if delrange > 0:
@@ -530,17 +541,16 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
     @return:
         new Tasmota command mapping
     """
-    def set_cmnds(cmnds, group, mappedvalue, idx, readconverter, writeconverter, tasmotacmnd):
+    def set_cmnds(cmnds, group, value, idx, fielddef):
         """
-        Helper to append Tasmota commands to list
+        Append the Tasmota command(s) of a value to its group
         """
-        cmnd = cmnd_converter(mappedvalue, idx, readconverter, writeconverter, tasmotacmnd)
+        cmnd = cmnd_converter(value, idx, fielddef)
         if group is not None and cmnd is not None:
             if group not in cmnds:
                 cmnds[group] = []
             if isinstance(cmnd, list):
-                for command in cmnd:
-                    cmnds[group].append(command)
+                cmnds[group].extend(cmnd)
             else:
                 cmnds[group].append(cmnd)
         return cmnds
@@ -551,7 +561,10 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
     if fieldname == SETTINGVAR:
         return cmnds
 
-    hardware, format_, arraydef, group, readconverter, writeconverter, tasmotacmnd = get_fielddef(fielddef, fields='hardware, format_, arraydef, group, readconverter, writeconverter, tasmotacmnd')
+    hardware = fielddef.hardware
+    format_ = fielddef.format
+    arraydef = fielddef.data.array
+    group = fielddef.data.command.group if fielddef.data.command else None
 
     # filter hardware
     if not HARDWARE.match(hardware, config_version):
@@ -562,7 +575,7 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
         return cmnds
 
     # <arraydef> contains a list
-    if isinstance(arraydef, list) and len(arraydef) > 0:
+    if arraydef:
         if idx is None:
             idx = []
         idx.append(0)
@@ -595,25 +608,24 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
     elif isinstance(mappedvalue, (str, bool, int, float)):
         if group is not None:
             group = group.title()
-        if isinstance(tasmotacmnd, tuple):
-            tasmotacmnds = tasmotacmnd
-            for tasmotacmnd in tasmotacmnds:
-                cmnds = set_cmnds(cmnds, group, mappedvalue, idx, readconverter, writeconverter, tasmotacmnd)
-        else:
-            if not (isinstance(mappedvalue, str) and len(mappedvalue) > 4 and mappedvalue[0] == '\x00'):
-                # normal string
-                cmnds = set_cmnds(cmnds, group, mappedvalue, idx, readconverter, writeconverter, tasmotacmnd)
-            else:
-                # compressed string
-                uncompressed_data = bytearray(3072)
-                compressed = bytes.fromhex(mappedvalue[1:])
-                Unishox().decompress(compressed[1:], len(compressed[1:]), uncompressed_data, len(uncompressed_data))
-                try:
-                    uncompressed_str = str(uncompressed_data, STR_CODING).split('\x00')[0]
-                except UnicodeDecodeError as err:
-                    log(ExitCode.INVALID_DATA, f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING, line=lineno())
-                    uncompressed_str = str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
-
-                cmnds = set_cmnds(cmnds, group, uncompressed_str, idx, readconverter, writeconverter, tasmotacmnd)
+        tasmotacmnd = fielddef.data.command.tasmota if fielddef.data.command else None
+        if not isinstance(tasmotacmnd, list) and isinstance(mappedvalue, str) and len(mappedvalue) > 4 and mappedvalue[0] == '\x00':
+            # compressed string
+            mappedvalue = uncompress_string(mappedvalue)
+        cmnds = set_cmnds(cmnds, group, mappedvalue, idx, fielddef)
 
     return cmnds
+
+
+def uncompress_string(value):
+    """
+    Decompress the hex encoded Unishox string used for compressed rules and scripts
+    """
+    uncompressed_data = bytearray(3072)
+    compressed = bytes.fromhex(value[1:])
+    Unishox().decompress(compressed[1:], len(compressed[1:]), uncompressed_data, len(uncompressed_data))
+    try:
+        return str(uncompressed_data, STR_CODING).split('\x00')[0]
+    except UnicodeDecodeError as err:
+        log(ExitCode.INVALID_DATA, f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING, line=lineno())
+        return str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]

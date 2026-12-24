@@ -51,6 +51,7 @@ def make_config(args, monkeypatch):
             "encode": bytes(data),
             "info": core.get_config_info(bytes(data)),
         }
+        monkeypatch.setitem(state.CONFIG, "info", config["info"])
         monkeypatch.setitem(state.CONFIG, "valuemapping", core.bin2mapping(config, raw=True))
         return config
 
