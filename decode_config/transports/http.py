@@ -6,12 +6,12 @@ import re
 import requests
 import sys
 import urllib
-from decode_config.constants import DEFAULTS, HTTP_TIMEOUT, METADATA, STR_CODING
+from decode_config.constants import HTTP_TIMEOUT, METADATA, STR_CODING
 from decode_config.errors import ExitCode
 from decode_config.logs import LogType, lineno, log
 from decode_config.net import get_content_type, get_http_parts, make_url, mask_password
 from decode_config import state
-def get_tasmotaconfig(cmnd, host, port, username=DEFAULTS['source']['username'], password=None, contenttype=None):
+def get_tasmotaconfig(cmnd, host, port, username="admin", password=None, contenttype=None):
     """
     Tasmota http request
 
@@ -47,7 +47,7 @@ def get_tasmotaconfig(cmnd, host, port, username=DEFAULTS['source']['username'],
 
     return res.status_code, res.content
 
-def get_tasmotahostname(host, port, username=DEFAULTS['source']['username'], password=None):
+def get_tasmotahostname(host, port, username="admin", password=None):
     """
     Get Tasmota hostname from device
 
@@ -79,7 +79,7 @@ def get_tasmotahostname(host, port, username=DEFAULTS['source']['username'], pas
         if statusnet is not None:
             hostname = statusnet.get('Hostname', None)
             if hostname is not None:
-                if state.ARGS.verbose:
+                if state.OPTIONS.verbose:
                     log(msg=f"Hostname for '{host}' retrieved: '{hostname}'", type_=LogType.INFO)
 
     return hostname
@@ -93,8 +93,7 @@ def pull_http():
     """
     _, http_host, http_port, http_username, http_password = get_http_parts()
 
-    if state.ARGS.verbose or ((state.ARGS.backupfile is not None or state.ARGS.restorefile is not None) and not state.ARGS.output):
-        log(msg=f"Load data by http from device '{http_host}'", type_=LogType.INFO if state.ARGS.verbose else None)
+    log(msg=f"Load data by http from device '{http_host}'", type_=LogType.INFO)
 
     _, body = get_tasmotaconfig('dl', http_host, http_port, http_username, http_password, contenttype='application/octet-stream')
 

@@ -45,8 +45,7 @@ def pull_mqtt(use_base64=True):
     """
     mqtt_scheme, mqtt_host, mqtt_port, mqtt_topic, mqtt_username, mqtt_password, tasmota_mqtt_password = get_mqtt_parts()
 
-    if state.ARGS.verbose or ((state.ARGS.backupfile is not None or state.ARGS.restorefile is not None) and not state.ARGS.output):
-        log(msg=f"Load data by mqtt using '{state.ARGS.mqttsource}'", type_=LogType.INFO if state.ARGS.verbose else None)
+    log(msg=f"Load data by mqtt using '{state.OPTIONS.source}'", type_=LogType.INFO)
 
     cmnd = 'FILEDOWNLOAD'
     topic_publish = mqtt_maketopic(mqtt_topic, 'cmnd', cmnd)
@@ -78,7 +77,7 @@ def pull_mqtt(use_base64=True):
         base64_data = ""
         rcv_id = 0
 
-        if state.ARGS.debug:
+        if state.OPTIONS.debug:
             print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')}: on_message - payload {msg.payload.decode(STR_CODING)}")
         try:
             root = json.loads(msg.payload.decode(STR_CODING))
@@ -125,7 +124,7 @@ def pull_mqtt(use_base64=True):
         except (ValueError, TypeError, KeyError):
             pass
 
-        if state.ARGS.debug:
+        if state.OPTIONS.debug:
             print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')}: on_message - use_base64={use_base64}, file_id={file_id}, rcv_id={rcv_id}, file_type={file_type}, file_size={file_size}, file_md5={file_md5}, in_hash_md5={in_hash_md5.hexdigest()}")
 
         if dobj is None and file_id == 0 and rcv_id > 0 and file_size > 0 and file_type > 0 and file_name:
@@ -207,19 +206,19 @@ def pull_mqtt(use_base64=True):
             tls = mqtt_scheme[-1] == 's'
         except (IndexError, TypeError):
             tls = False
-        if tls or state.ARGS.cafile is not None:
-            if state.ARGS.certfile is not None and state.ARGS.keyfile is not None:
-                client.tls_set(state.ARGS.cafile,
-                            certfile=state.ARGS.certfile,
-                            keyfile=state.ARGS.keyfile,
+        if tls or state.OPTIONS.cafile is not None:
+            if state.OPTIONS.certfile is not None and state.OPTIONS.keyfile is not None:
+                client.tls_set(state.OPTIONS.cafile,
+                            certfile=state.OPTIONS.certfile,
+                            keyfile=state.OPTIONS.keyfile,
                             cert_reqs=ssl.CERT_REQUIRED)
             else:
-                client.tls_set(state.ARGS.cafile, cert_reqs=ssl.CERT_REQUIRED)
-            client.tls_insecure_set(state.ARGS.insecure)
+                client.tls_set(state.OPTIONS.cafile, cert_reqs=ssl.CERT_REQUIRED)
+            client.tls_insecure_set(state.OPTIONS.insecure)
     if mqtt_username is not None and mqtt_password is not None:
         client.username_pw_set(mqtt_username, mqtt_password)
     try:
-        client.connect(mqtt_host, mqtt_port, state.ARGS.keepalive)
+        client.connect(mqtt_host, mqtt_port, state.OPTIONS.keepalive)
     except (OSError, ValueError) as err:
         log(ExitCode.MQTT_CONNECTION_ERROR, f"Failed to establish MQTT connection to '{mqtt_host}:{mqtt_port}: {getattr(err, 'strerror', None) or err}'")
     client.loop_start()                    # Start loop to process received messages
@@ -232,12 +231,12 @@ def pull_mqtt(use_base64=True):
     in_hash_md5 = hashlib.md5()
 
     data = {"Password":tasmota_mqtt_password, "Type":MQTT_FILETYPE}
-    if state.ARGS.debug:
+    if state.OPTIONS.debug:
         data_dbg = {"Password":HIDDEN_PASSWORD, "Type":MQTT_FILETYPE}
     if not use_base64:
         data["Binary"] = 1
     client.publish(topic_publish, json.dumps(data))
-    if state.ARGS.debug:
+    if state.OPTIONS.debug:
         print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')}: client.publish({topic_publish}, {json.dumps(data_dbg)})")
 
     ack_flag = True
@@ -245,13 +244,13 @@ def pull_mqtt(use_base64=True):
     while run_flag:
         if wait_for_ack():                  # We use Ack here
             client.publish(topic_publish, "0")   # Abort any failed download
-            if state.ARGS.debug:
+            if state.OPTIONS.debug:
                 print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')}: client.publish({topic_publish}, \"0\")")
             run_flag = False
         else:
             if file_md5 == "":               # Request chunk
                 client.publish(topic_publish, "?")
-                if state.ARGS.debug:
+                if state.OPTIONS.debug:
                     print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')}: client.publish({topic_publish}, \"?\")")
                 ack_flag = True
             else:
@@ -261,8 +260,7 @@ def pull_mqtt(use_base64=True):
         file_type_name = "Data"
         if file_type == MQTT_FILETYPE:
             file_type_name = "Settings"
-        state.ARGS.filesource = file_name
-        if state.ARGS.verbose:
+        if state.OPTIONS.verbose:
             log(msg=f"{file_type_name} downloaded by MQTT as {file_name}", type_=LogType.INFO)
     else:
         log(ExitCode.DOWNLOAD_CONFIG_ERROR, f"Error during MQTT data processing: {err_str}", line=lineno())
@@ -403,19 +401,19 @@ def push_mqtt(encode_cfg, use_base64=True):
             tls = mqtt_scheme[-1] == 's'
         except (IndexError, TypeError):
             tls = False
-        if tls or state.ARGS.cafile is not None:
-            if state.ARGS.certfile is not None and state.ARGS.keyfile is not None:
-                client.tls_set(state.ARGS.cafile,
-                            certfile=state.ARGS.certfile,
-                            keyfile=state.ARGS.keyfile,
+        if tls or state.OPTIONS.cafile is not None:
+            if state.OPTIONS.certfile is not None and state.OPTIONS.keyfile is not None:
+                client.tls_set(state.OPTIONS.cafile,
+                            certfile=state.OPTIONS.certfile,
+                            keyfile=state.OPTIONS.keyfile,
                             cert_reqs=ssl.CERT_REQUIRED)
             else:
-                client.tls_set(state.ARGS.cafile, cert_reqs=ssl.CERT_REQUIRED)
-            client.tls_insecure_set(state.ARGS.insecure)
+                client.tls_set(state.OPTIONS.cafile, cert_reqs=ssl.CERT_REQUIRED)
+            client.tls_insecure_set(state.OPTIONS.insecure)
     if mqtt_username is not None and mqtt_password is not None:
         client.username_pw_set(mqtt_username, mqtt_password)
     try:
-        client.connect(mqtt_host, mqtt_port, state.ARGS.keepalive)
+        client.connect(mqtt_host, mqtt_port, state.OPTIONS.keepalive)
     except (OSError, ValueError) as err:
         return ExitCode.MQTT_CONNECTION_ERROR, f"MQTT connection: {getattr(err, 'strerror', None) or err}"
     client.loop_start()                    # Start loop to process received messages
@@ -458,7 +456,7 @@ def push_mqtt(encode_cfg, use_base64=True):
             run_flag = False
 
     if not err_flag:
-        if state.ARGS.verbose:
+        if state.OPTIONS.verbose:
             log(msg="Settings uploaded by MQTT", type_=LogType.INFO)
     else:
        return ExitCode.DOWNLOAD_CONFIG_ERROR, f"MQTT data processing error: {err_str}"

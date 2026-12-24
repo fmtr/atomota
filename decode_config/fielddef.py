@@ -72,7 +72,6 @@ def exec_function(func_, value, idx=None):
             func_ = func_.replace('#', 'idx')
             scope = locals()
             scope.update(SETTING_OBJECTS)
-            scope.update({"ARGS": state.ARGS})
             value = safe_eval(func_, scope)
 
         elif callable(func_):

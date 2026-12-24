@@ -28,8 +28,8 @@ def load_tasmotaconfig(filename):
     if not os.path.isfile(filename):    # check file exists
         log(ExitCode.FILE_NOT_FOUND, f"File '{filename}' not found", line=lineno())
 
-    if state.ARGS.verbose or ((state.ARGS.backupfile is not None or state.ARGS.restorefile is not None) and not state.ARGS.output):
-        log(msg=f"Load data from file '{state.ARGS.filesource}'", type_=LogType.INFO if state.ARGS.verbose else None)
+    if state.OPTIONS.verbose:
+        log(msg=f"Load data from file '{filename}'", type_=LogType.INFO)
     try:
         with open(filename, "rb") as tasmotafile:
             encode_cfg = tasmotafile.read()
@@ -210,7 +210,7 @@ def mapping2setting(obj, new_files, config):
             else:
                 log(ExitCode.DATA_SIZE_MISMATCH, f"JSON value for the settings file '{filename}' is invalid (must be object, base64 or hex)", type_=LogType.WARNING, line=lineno())
                 continue
-            if state.ARGS.verbose:
+            if state.OPTIONS.verbose:
                 if filename in files_:
                     if cfg != files_[filename]:
                         log(msg=f"Setting file '{filename}' changed", type_=LogType.INFO)

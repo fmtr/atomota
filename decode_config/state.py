@@ -1,11 +1,10 @@
 """Mutable program state shared by the modules."""
 
-import argparse
-from decode_config.constants import DEFAULTS
 from decode_config.errors import ExitCode
-PARSER = None
-# program arguments, replaced by the result of parseargs() - until then only the values used by log() are available
-ARGS = argparse.Namespace(version=None, ignorewarning=DEFAULTS['common']['ignorewarning'])
+from decode_config.options import Options
+
+# options of the current run, replaced by the Options instance given to decode()
+OPTIONS = Options()
 EXIT_CODE = ExitCode.OK
 
 # CONFIG map

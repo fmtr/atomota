@@ -9,6 +9,7 @@ from enum import StrEnum
 from decode_config.codec import config_has_settings_header, get_templatesizes, get_versionstr
 from decode_config.constants import BINARYFILE_MAGIC
 from decode_config.net import get_http_parts
+from decode_config.options import SourceKind
 from decode_config.transports.http import get_tasmotahostname
 from decode_config import state
 def get_jsonstr(configmapping, jsonsort, jsonindent, jsoncompact, jsonheader=True):
@@ -42,7 +43,7 @@ def get_jsonstr(configmapping, jsonsort, jsonindent, jsoncompact, jsonheader=Tru
         configmapping,
         ensure_ascii=False,
         sort_keys=jsonsort,
-        indent=None if (jsonindent is None or state.ARGS.jsonindent < 0) else jsonindent,
+        indent=None if (jsonindent is None or state.OPTIONS.jsonindent < 0) else jsonindent,
         separators=(',', ':') if jsoncompact else (', ', ': ')
         )
     for str_ in conv_keys:
@@ -185,13 +186,13 @@ def make_filename(filename, filetype, configmapping):
     if config_hostname != '':
         if str(config_hostname).find('%') < 0:
             config_hostname = re.sub('_{2,}', '_', re.sub('[^0-9a-zA-Z]', '_', str(config_hostname)).strip('_'))
-    if filename.find('@H') >= 0 and state.ARGS.httpsource is not None:
+    if filename.find('@H') >= 0 and state.OPTIONS.source_kind is SourceKind.HTTP:
         _, http_host, http_port, http_username, http_password = get_http_parts()
         device_hostname = get_tasmotahostname(http_host, http_port, username=http_username, password=http_password)
         if device_hostname is None:
             device_hostname = ''
-    if filename.find('@F') >= 0 and state.ARGS.mqttsource is not None and state.ARGS.filesource is not None:
-        filesource = state.ARGS.filesource.strip().rstrip('.dmp')
+    if filename.find('@F') >= 0 and state.OPTIONS.source_kind is SourceKind.MQTT:
+        filesource = state.OPTIONS.source.strip().rstrip('.dmp')
     config_topic = configmapping.get('mqtt_topic', '')
     if config_topic != '':
         if str(config_topic).find('%') < 0:
@@ -214,7 +215,7 @@ def make_filename(filename, filetype, configmapping):
     # append extension based on filetype if not given
     if len(ext) != 0 and ext[0] == '.':
         ext = ext[1:]
-    if filetype not in (None, FileType.FILE_NOT_FOUND) and state.ARGS.extension and (len(ext) < 2 or all(c.isdigit() for c in ext)):
+    if filetype not in (None, FileType.FILE_NOT_FOUND) and state.OPTIONS.extension and (len(ext) < 2 or all(c.isdigit() for c in ext)):
         ext = filetype.lower()
 
     # join filename + extension

@@ -54,12 +54,12 @@ def get_http_parts():
         http_host, http_port, http_username, http_password
     """
     http_scheme = 'http'
-    http_host = state.ARGS.httpsource
-    http_port = state.ARGS.port
-    http_username = state.ARGS.username
-    http_password = state.ARGS.password
+    http_host = state.OPTIONS.source
+    http_port = state.OPTIONS.port
+    http_username = state.OPTIONS.username
+    http_password = state.OPTIONS.password
     try:
-        URLPARSE = urllib.parse.urlparse(urllib.parse.quote(state.ARGS.httpsource, safe='/:@'))
+        URLPARSE = urllib.parse.urlparse(urllib.parse.quote(state.OPTIONS.source, safe='/:@'))
         if URLPARSE.netloc:
             if URLPARSE.scheme is not None:
                 http_scheme = URLPARSE.scheme
@@ -78,7 +78,7 @@ def get_http_parts():
             f"Missing python SSL module - HTTP scheme '{http_scheme}' not possible, use http instead",
             type_=LogType.WARNING,
             line=lineno())
-        state.ARGS.httpsource = state.ARGS.httpsource.replace('https', 'http')
+        state.OPTIONS.source = state.OPTIONS.source.replace('https', 'http')
         http_scheme = 'http'
     if http_port is None:
         try:
@@ -96,14 +96,14 @@ def get_mqtt_parts():
         mqtt_host, mqtt_port, mqtt_topic, mqtt_username, mqtt_password, http_password
     """
     mqtt_scheme = 'mqtt'
-    mqtt_host = state.ARGS.mqttsource
-    mqtt_port = state.ARGS.port
-    mqtt_topic =  state.ARGS.fulltopic
-    mqtt_username = state.ARGS.username
-    mqtt_password = state.ARGS.password
-    http_password = state.ARGS.password
+    mqtt_host = state.OPTIONS.source
+    mqtt_port = state.OPTIONS.port
+    mqtt_topic =  state.OPTIONS.fulltopic
+    mqtt_username = state.OPTIONS.username
+    mqtt_password = state.OPTIONS.password
+    http_password = state.OPTIONS.password
     try:
-        URLPARSE = urllib.parse.urlparse(urllib.parse.quote(state.ARGS.mqttsource, safe='/:@'))
+        URLPARSE = urllib.parse.urlparse(urllib.parse.quote(state.OPTIONS.source, safe='/:@'))
         if URLPARSE.netloc:
             if URLPARSE.scheme is not None:
                 mqtt_scheme = URLPARSE.scheme
@@ -117,7 +117,7 @@ def get_mqtt_parts():
                 mqtt_username = urllib.parse.unquote(URLPARSE.username)
             if URLPARSE.password is not None:
                 mqtt_password = urllib.parse.unquote(URLPARSE.password)
-                if state.ARGS.password is None:
+                if state.OPTIONS.password is None:
                     http_password = mqtt_password
     except (ValueError, TypeError):
         pass
@@ -126,7 +126,7 @@ def get_mqtt_parts():
             f"Missing python SSL module - MQTT scheme '{mqtt_scheme}' not possible, use mqtt instead",
             type_=LogType.WARNING,
             line=lineno())
-        state.ARGS.mqttsource = state.ARGS.mqttsource.replace('mqtts', 'mqtt')
+        state.OPTIONS.source = state.OPTIONS.source.replace('mqtts', 'mqtt')
         mqtt_scheme = 'mqtt'
     if mqtt_port is None:
         try:

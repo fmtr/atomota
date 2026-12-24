@@ -1,6 +1,5 @@
 """Shared fixtures for the decode-config behaviour tests."""
 
-import argparse
 import struct
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from decode_config import state
 from decode_config.codec import get_config_info, get_settingcrc32
 from decode_config.mapping import bin2mapping
+from decode_config.options import Options
 
 VERSION_16_1_0_1 = 0x10010001
 SIZE_16_1_0_1 = 0x1000
@@ -15,26 +15,18 @@ SIZE_16_1_0_1 = 0x1000
 
 @pytest.fixture
 def args(monkeypatch):
-    """Argument namespace with the options read by the mapping functions."""
-    namespace = argparse.Namespace(
+    """Options with the settings read by the mapping functions."""
+    options = Options(
         debug=False,
         extension=True,
-        filesource=None,
         filter=None,
-        fulltopic=None,
-        httpsource=None,
         ignorewarning=True,
         jsonhidepw=False,
         jsonindent=-1,
-        mqttsource=None,
-        password=None,
-        port=None,
-        username=None,
         verbose=False,
-        version=None,
     )
-    monkeypatch.setattr(state, "ARGS", namespace)
-    return namespace
+    monkeypatch.setattr(state, "OPTIONS", options)
+    return options
 
 
 @pytest.fixture

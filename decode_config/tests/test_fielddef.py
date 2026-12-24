@@ -1,6 +1,5 @@
 """Behaviour tests for the setting field definition helpers."""
 
-import argparse
 import sys
 
 import pytest
@@ -12,6 +11,7 @@ from decode_config.converters import cmnd_converter, read_converter, write_conve
 from decode_config.fielddef import exec_function, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_subfielddef, validate_value
 from decode_config.hardware import Esp
 from decode_config.helpers import passwordread
+from decode_config.options import Options
 from decode_config.tests.support import fielddef
 
 
@@ -20,10 +20,10 @@ ESP82 = Esp.ESP82
 
 @pytest.fixture
 def args(monkeypatch):
-    """Empty argument namespace replacing the module global."""
-    namespace = argparse.Namespace(jsonhidepw=False)
-    monkeypatch.setattr(state, "ARGS", namespace)
-    return namespace
+    """Default options replacing the module global."""
+    options = Options()
+    monkeypatch.setattr(state, "OPTIONS", options)
+    return options
 
 
 @pytest.fixture

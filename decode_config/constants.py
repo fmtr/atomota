@@ -1,4 +1,4 @@
-"""Static metadata, Tasmota constants and default option values."""
+"""Static metadata and Tasmota constants."""
 
 import builtins
 import hashlib
@@ -70,58 +70,6 @@ DEFAULT_PORT_HTTP = 80
 DEFAULT_PORT_HTTPS = 443
 DEFAULT_PORT_MQTT = 1883
 DEFAULT_PORT_MQTTS = 8883
-
-DEFAULTS = {
-    'source':
-    {
-        'source':       None,
-        'filesource':   None,
-        'httpsource':   None,
-        'mqttsource':   None,
-        'port':         None,
-        'username':     'admin',
-        'password':     None,
-        'fulltopic':    '',
-        'cafile':       None,
-        'certfile':     None,
-        'keyfile':      None,
-        'insecure':     False,
-        'keepalive':    60,
-    },
-    'backup':
-    {
-        'restorefile':  None,
-        'backupfile':   None,
-        'backupfileformat': 'json',
-        'extension':    True,
-        'forcerestore': False,
-    },
-    'jsonformat':
-    {
-        'indent':       None,
-        'compact':      False,
-        'sort':         True,
-        'hidepw':       False,
-        'header':       True,
-    },
-    'cmndformat':
-    {
-        'indent':       2,
-        'group':        True,
-        'sort':         True,
-        'useruleconcat': False,
-        'usebacklog':   False,
-    },
-    'common':
-    {
-        'output':       False,
-        'outputformat': 'json',
-        'configfile':   None,
-        'dryrun':       False,
-        'ignorewarning':False,
-        'filter':       None,
-    },
-}
 
 # ----------------------------------------------------------------------
 # Tasmota configuration data definition

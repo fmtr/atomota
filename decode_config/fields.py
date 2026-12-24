@@ -22,13 +22,13 @@ def is_filtergroup(group):
     @return:
         True if group is in filter, otherwise False
     """
-    if state.ARGS.filter is not None:
+    if state.OPTIONS.filter is not None:
         if group is None:
             return False
         if group == VIRTUAL:
             return True
-        if (INTERNAL.title() not in (groupname.title() for groupname in state.ARGS.filter) and group.title() == INTERNAL.title()) \
-            or group.title() not in (groupname.title() for groupname in state.ARGS.filter):
+        if (INTERNAL.title() not in (groupname.title() for groupname in state.OPTIONS.filter) and group.title() == INTERNAL.title()) \
+            or group.title() not in (groupname.title() for groupname in state.OPTIONS.filter):
             return False
     return True
 
@@ -505,7 +505,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                         prevvalue = get_fieldvalue(fieldname, fielddef, dobj, baseaddr+addroffset)
                         dobj = set_fieldvalue(fielddef, dobj, baseaddr+addroffset, value)
                         curvalue = get_fieldvalue(fieldname, fielddef, dobj, baseaddr+addroffset)
-                    if prevvalue != curvalue and state.ARGS.verbose:
+                    if prevvalue != curvalue and state.OPTIONS.verbose:
                         if isinstance(prevvalue, str):
                             prevvalue = f'"{prevvalue}"'
                         if isinstance(curvalue, str):

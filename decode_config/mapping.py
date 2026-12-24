@@ -111,8 +111,8 @@ def bin2mapping(config, raw=False):
     )
     header = Header(timestamp=datetime.fromtimestamp(cfg_timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), data=data, template=template, env=env)
 
-    if state.ARGS.debug:
-        env.param = {str(key): value for key, value in vars(state.ARGS).items() if str(key) != 'password'}
+    if state.OPTIONS.debug:
+        env.param = {key: value for key, value in state.OPTIONS.model_dump().items() if key != "password"}
     if cfg_crc_fielddef is not None and cfg_size is not None:
         template.size = cfg_size
     if cfg_crc32_fielddef is not None:
