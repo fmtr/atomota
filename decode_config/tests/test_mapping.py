@@ -20,8 +20,8 @@ def test_get_field_skips_a_field_of_unsupported_hardware(config):
     assert get_field(config["decode"], 1, "value", ESP32_FIELD) == 0
 
 
-def test_get_field_skips_a_filtered_group(args, config):
-    args.filter = ["Control"]
+def test_get_field_skips_a_filtered_group(options, config):
+    options.filter = ["Control"]
     assert get_field(config["decode"], 0, "value", INTERNAL_FIELD) is None
     assert get_field(config["decode"], 0, "value", INTERNAL_FIELD, ignoregroup=True) == 0
 

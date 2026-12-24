@@ -79,8 +79,6 @@ def test_bitsread_defaults_to_the_lowest_bit():
         (bytearray(SETTINGS_MARKER), True),
         (b"\x00" * 32, False),
         (b"short", False),
-        ("text", False),
-        (None, False),
     ],
 )
 def test_config_has_settings_header_detects_the_appended_files_marker(data, expected):
@@ -90,7 +88,7 @@ def test_config_has_settings_header_detects_the_appended_files_marker(data, expe
 def test_config_settings_size_subtracts_the_header_from_the_stored_size():
     header = bytearray(16)
     struct.pack_into("<H", header, 14, 4112)
-    assert config_settings_size({"encode": bytes(header)}) == 4096
+    assert config_settings_size(bytes(header)) == 4096
 
 
 def test_get_templatesizes_returns_every_template_size_once():

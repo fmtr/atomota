@@ -255,7 +255,7 @@ class Template(dm.Base):
 
     version: int = Field(description="First Tasmota version using this settings definition")
     size: int = Field(description="Size of the settings data")
-    definition: dict[str, object] = Field(description="Field definitions and text pools as written in the settings modules")
+    definition: dict[str, tuple | dict[str, list[str]]] = Field(description="Field definitions and text pools as written in the settings modules")
 
     model_config = ConfigDict(ignored_types=(cached_property,))
 

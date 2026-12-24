@@ -29,21 +29,33 @@ FILE_ERRORS = {"1": "Wrong password", "2": "Bad chunk size", "3": "Invalid file 
 
 
 def mqtt_maketopic(mqtt_topic: str, prefix: str, cmnd: str) -> str:
-    """Make the Tasmota command or stat topic of a topic template."""
+    """
+
+    Make the Tasmota command or stat topic of a topic template.
+
+    """
 
     cmnd = cmnd.upper() if prefix == "stat" else cmnd.lower()
     return re.sub(r"\bstat\b|\btele\b|\bcmnd\b|\%prefix\%", prefix, mqtt_topic).rstrip("/") + "/" + cmnd
 
 
 def trace(text: str) -> None:
-    """Print a line of the MQTT protocol trace when the debug option is set."""
+    """
+
+    Write a line of the MQTT protocol trace when the debug option is set.
+
+    """
 
     if state.OPTIONS.debug:
-        print(f"{datetime.now():%Y-%m-%d %H:%M:%S.%f}: {text}")
+        log(msg=f"{datetime.now():%Y-%m-%d %H:%M:%S.%f}: {text}", type_=LogType.INFO)
 
 
 def transfer_error(root: dict, key: str) -> str | None:
-    """The error a Tasmota file transfer reported, or None while it is still running."""
+    """
+
+    The error a Tasmota file transfer reported, or None while it is still running.
+
+    """
 
     if key in root:
         rcv_code = root[key]
@@ -70,7 +82,11 @@ def connect_client(
     password: str | None,
     on_message,
 ) -> mqtt.Client:
-    """Connect a paho MQTT client to the broker and wait for the CONNACK."""
+    """
+
+    Connect a paho MQTT client to the broker and wait for the CONNACK.
+
+    """
 
     connack = []
 
@@ -111,7 +127,11 @@ def connect_client(
 
 
 def pull_mqtt(use_base64: bool = True) -> bytearray:
-    """Download the encrypted configuration data from a Tasmota device by MQTT."""
+    """
+
+    Download the encrypted configuration data from a Tasmota device by MQTT.
+
+    """
 
     mqtt_scheme, mqtt_host, mqtt_port, mqtt_topic, mqtt_username, mqtt_password, tasmota_mqtt_password = get_mqtt_parts()
     log(msg=f"Load data by mqtt using '{state.OPTIONS.source}'", type_=LogType.INFO)
@@ -228,7 +248,11 @@ def pull_mqtt(use_base64: bool = True) -> bytearray:
 
 
 def push_mqtt(encode_cfg: bytes, use_base64: bool = True) -> None:
-    """Upload encrypted configuration data to a Tasmota device by MQTT."""
+    """
+
+    Upload encrypted configuration data to a Tasmota device by MQTT.
+
+    """
 
     mqtt_scheme, mqtt_host, mqtt_port, mqtt_topic, mqtt_username, mqtt_password, tasmota_mqtt_password = get_mqtt_parts()
 

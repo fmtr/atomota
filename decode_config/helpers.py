@@ -2,14 +2,16 @@
 
 import math
 import struct
-from decode_config.constants import EVAL_BUILTINS, HIDDEN_PASSWORD
+
 from decode_config import state
-# ----------------------------------------------------------------------
-# Settings helper
-# ----------------------------------------------------------------------
-def float32read(value):
+from decode_config.constants import EVAL_BUILTINS, HIDDEN_PASSWORD
+
+
+def float32read(value: float | int) -> float | int:
     """
-    Float32 read helper: shortest float representation which survives the conversion back to float32
+
+    Shortest representation of a value that survives a conversion back to float32.
+
     """
     try:
         raw = struct.pack('<f', value)
@@ -20,33 +22,36 @@ def float32read(value):
                     return short
     except (struct.error, OverflowError, TypeError):
         pass
+
     return value
 
-def passwordread(value):
+
+def passwordread(value: str) -> str:
     """
-    Password read helper
+
+    Replace a password of the decoded data when the jsonhidepw option is set.
+
     """
     return HIDDEN_PASSWORD if state.OPTIONS.jsonhidepw else value
 
-def passwordwrite(value):
+
+def passwordwrite(value: str) -> str | None:
     """
-    Password write helper
+
+    Discard a hidden password so that it is not written back to the device.
+
     """
     return None if value == HIDDEN_PASSWORD else value
 
-def safe_eval(expression, scope):
+
+def safe_eval(expression: str, scope: dict[str, object]) -> object:
     """
-    eval() with restricted builtins.
-    Note: this is no real sandbox, it only prevents access to dangerous builtins.
-    Expressions must still come from trusted sources (the settings table), never from user input.
 
-    @param expression:
-        python expression string
-    @param scope:
-        dict with the names available within the expression
+    Evaluate an expression of the settings table with restricted builtins.
 
-    @return:
-        result of the expression
+    This is no real sandbox, it only removes access to the dangerous builtins. The
+    expression must still come from a trusted source and never from user input.
+
     """
     scope = dict(scope)
     scope['__builtins__'] = EVAL_BUILTINS

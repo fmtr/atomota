@@ -6,54 +6,61 @@ import os.path
 import re
 import struct
 from enum import StrEnum
+
+from decode_config import state
 from decode_config.codec import config_has_settings_header, get_templatesizes, get_versionstr
 from decode_config.constants import BINARYFILE_MAGIC
+from decode_config.models import FieldDef
 from decode_config.net import get_http_parts
-from decode_config.options import SourceKind
+from decode_config.options import Options, SourceKind
 from decode_config.transports.http import get_tasmotahostname
-from decode_config import state
-def get_jsonstr(configmapping, jsonsort, jsonindent, jsoncompact, jsonheader=True):
-    """
-    Get JSON string output from config mapping
 
-    @param configmapping:
-        binary config data (decrypted)
-    @param jsonsort:
-        True: output of dictionaries will be sorted by key
-        Uppercase and lowercase main keys remain unaffected
-    @param jsonindent:
-        pretty-printed JSON output indent level (<0 disables indent)
-    @param jsoncompact:
-        True: output of dictionaries will be compacted (no space after , and :)
-    @param jsonheader:
-        False: the key 'header' (information about the program run and the config data) is not part of the output
 
-    @return:
-        template sizes as list []
+class FileType(StrEnum):
+    """Kind of file recognised as a restore source."""
+
+    FILE_NOT_FOUND = 'file not found'
+    DMP = 'dmp'
+    JSON = 'json'
+    BIN = 'bin'
+    UNKNOWN = 'unknown'
+    INCOMPLETE_JSON = 'incomplete json'
+    INVALID_JSON = 'invalid json'
+    INVALID_BIN = 'invalid bin'
+
+
+def get_jsonstr(configmapping: dict[str, object], options: Options) -> str:
     """
-    if not jsonheader:
-        # work on a copy, the config mapping itself still contains the header
-        configmapping = {key: value for key, value in configmapping.items() if key != 'header'}
-    conv_keys = {}
-    for key in list(configmapping):
-        if key[0].isupper():
-            conv_keys[key] = key.lower()
-            configmapping[conv_keys[key]] = configmapping.pop(key)
+
+    JSON text of a decoded configuration mapping.
+
+    """
+    mapping = {key: value for key, value in configmapping.items() if options.jsonheader or key != 'header'}
+
+    # uppercase keys are lowercased for the sorted output and restored in the JSON text afterwards
+    lowered = {key: key.lower() for key in mapping if key[0].isupper()}
+    for key, lower in lowered.items():
+        mapping[lower] = mapping.pop(key)
+
+    jsonindent = options.jsonindent
     json_output = json.dumps(
-        configmapping,
+        mapping,
         ensure_ascii=False,
-        sort_keys=jsonsort,
+        sort_keys=options.jsonsort,
         indent=None if jsonindent is None or jsonindent < 0 else jsonindent,
-        separators=(',', ':') if jsoncompact else (', ', ': ')
-        )
-    for str_ in conv_keys:
-        json_output = json_output.replace('"'+conv_keys[str_]+'"', '"'+str_+'"')
+        separators=(',', ':') if options.jsoncompact else (', ', ': '),
+    )
+    for key, lower in lowered.items():
+        json_output = json_output.replace(f'"{lower}"', f'"{key}"')
 
     return json_output
 
-def get_grouplist(setting):
+
+def get_grouplist(setting: dict[str, FieldDef]) -> list[str]:
     """
-    All group names used by the settings of a template, sorted
+
+    Group names used by the settings of a template, sorted.
+
     """
     groups = set()
 
@@ -67,30 +74,11 @@ def get_grouplist(setting):
     return sorted(groups)
 
 
-class FileType(StrEnum):
-    """
-    File type returns
+def get_filetype(filename: str) -> FileType:
     """
 
-    FILE_NOT_FOUND = 'file not found'
-    DMP = 'dmp'
-    JSON = 'json'
-    BIN = 'bin'
-    UNKNOWN = 'unknown'
-    INCOMPLETE_JSON = 'incomplete json'
-    INVALID_JSON = 'invalid json'
-    INVALID_BIN = 'invalid bin'
+    Kind of restore file a filename holds.
 
-
-def get_filetype(filename):
-    """
-    Get the FileType class member of a given filename
-
-    @param filename:
-        filename of the file to analyse
-
-    @return:
-        FileType class member
     """
     filetype = FileType.UNKNOWN
 
@@ -123,112 +111,95 @@ def get_filetype(filename):
                         filetype = FileType.BIN
                     else:
                         filetype = FileType.DMP
-                else:
-                    # size is one of a dmp file size
-                    if size in sizes:
-                        filetype = FileType.DMP
-                    elif size - struct.calcsize(header_format) in sizes:
-                        # check if the binary file has the magic header
-                        if BINARYFILE_MAGIC in (struct.unpack_from(header_format, inputbin, 0)[0],
-                                                struct.unpack_from(header_format, inputbin, len(inputbin)-struct.calcsize(header_format))[0]):
-                            filetype = FileType.BIN
-                        else:
-                            filetype = FileType.INVALID_BIN
+                elif size in sizes:
+                    filetype = FileType.DMP
+                elif size - struct.calcsize(header_format) in sizes:
+                    # check if the binary file has the magic header
+                    if BINARYFILE_MAGIC in (struct.unpack_from(header_format, inputbin, 0)[0],
+                                            struct.unpack_from(header_format, inputbin, len(inputbin)-struct.calcsize(header_format))[0]):
+                        filetype = FileType.BIN
+                    else:
+                        filetype = FileType.INVALID_BIN
 
     except (OSError, struct.error):
         filetype = FileType.FILE_NOT_FOUND
 
     return filetype
 
-def make_filename(filename, filetype, configmapping):
+
+def namepart(value: object) -> str:
     """
-    Replace variables within a filename
 
-    @param filename:
-        original filename possible containing replacements:
-        @v:
-            Tasmota version from config data
-        @f:
-            friendlyname from config data
-        @d:
-            devicename from config data
-        @h:
-            hostname from config data
-        @H:
-            hostname from device (http source only)
-        @F:
-            configuration filename from MQTT request (mqtt source only)
-        @t:
-            topic from config data
-    @param filetype:
-        FileType.x object - creates extension if not None
-    @param configmapping:
-        binary config data (decrypted)
+    Configuration value as a printable, underscore separated file name part.
 
-    @return:
-        New filename with replacements
     """
-    config_version = config_friendlyname = config_hostname = device_hostname = filesource = config_topic = ''
+    if value == '':
+        return ''
 
+    text = "".join(itertools.islice((char for char in str(value) if char.isprintable()), 256))
+    return re.sub('_{2,}', '_', text).replace(' ', '_')
+
+
+def hostpart(value: object) -> str:
+    """
+
+    Host name or topic as a file name part, kept as-is when it is a Tasmota name template.
+
+    """
+    if value == '':
+        return ''
+    if '%' in str(value):
+        return str(value)
+
+    return re.sub('_{2,}', '_', re.sub('[^0-9a-zA-Z]', '_', str(value)).strip('_'))
+
+
+def make_filename(filename: str, filetype: FileType | None, configmapping: dict[str, object]) -> str:
+    """
+
+    File name with the configuration placeholders replaced.
+
+    `@v` is the Tasmota version, `@f` the friendly name, `@d` the device name, `@h` the
+    hostname, `@H` the hostname read from a http source, `@F` the file name requested from
+    a mqtt source and `@t` the mqtt topic.
+
+    """
     try:
-        config_version = configmapping['header']['data']['version']['id']
+        versionid = configmapping['header']['data']['version']['id']
     except (KeyError, TypeError):
-        config_version = configmapping.get('version', '')
-    if config_version != '':
-        config_version = get_versionstr(int(str(config_version), 0))
+        versionid = configmapping.get('version', '')
+    config_version = '' if versionid == '' else get_versionstr(int(str(versionid), 0))
+
     config_friendlyname = configmapping.get('friendlyname', '')
     if config_friendlyname != '':
-        config_friendlyname = re.sub('_{2,}', '_', "".join(itertools.islice((c for c in str(config_friendlyname[0]) if c.isprintable()), 256))).replace(' ', '_')
-    config_devicename = configmapping.get('devicename', '')
-    if config_devicename != '':
-        config_devicename = re.sub('_{2,}', '_', "".join(itertools.islice((c for c in str(config_devicename) if c.isprintable()), 256))).replace(' ', '_')
-    config_hostname = configmapping.get('hostname', '')
-    if config_hostname != '':
-        if str(config_hostname).find('%') < 0:
-            config_hostname = re.sub('_{2,}', '_', re.sub('[^0-9a-zA-Z]', '_', str(config_hostname)).strip('_'))
-    if filename.find('@H') >= 0 and state.OPTIONS.source_kind is SourceKind.HTTP:
+        config_friendlyname = namepart(config_friendlyname[0])
+
+    config_devicename = namepart(configmapping.get('devicename', ''))
+    config_hostname = hostpart(configmapping.get('hostname', ''))
+    config_topic = hostpart(configmapping.get('mqtt_topic', ''))
+
+    device_hostname = ''
+    if '@H' in filename and state.OPTIONS.source_kind is SourceKind.HTTP:
         _, http_host, http_port, http_username, http_password = get_http_parts()
-        device_hostname = get_tasmotahostname(http_host, http_port, username=http_username, password=http_password)
-        if device_hostname is None:
-            device_hostname = ''
-    if filename.find('@F') >= 0 and state.OPTIONS.source_kind is SourceKind.MQTT:
+        device_hostname = get_tasmotahostname(http_host, http_port, username=http_username, password=http_password) or ''
+
+    filesource = ''
+    if '@F' in filename and state.OPTIONS.source_kind is SourceKind.MQTT:
         filesource = state.OPTIONS.source.strip().rstrip('.dmp')
-    config_topic = configmapping.get('mqtt_topic', '')
-    if config_topic != '':
-        if str(config_topic).find('%') < 0:
-            config_topic = re.sub('_{2,}', '_', re.sub('[^0-9a-zA-Z]', '_', str(config_topic)).strip('_'))
 
-    dirname = basename = ext = ''
-
-    # split file parts
     dirname = os.path.normpath(os.path.dirname(filename))
-    basename = os.path.basename(filename)
-    name, ext = os.path.splitext(basename)
+    name, ext = os.path.splitext(os.path.basename(filename))
 
     # make a valid filename
-    try:
-        name = name.translate(dict((ord(char), None) for char in r'\/*?:"<>|'))
-    except (AttributeError, TypeError):
-        pass
-    name = name.replace(' ', '_')
+    name = name.translate(dict((ord(char), None) for char in r'\/*?:"<>|')).replace(' ', '_')
 
     # append extension based on filetype if not given
-    if len(ext) != 0 and ext[0] == '.':
-        ext = ext[1:]
-    if filetype not in (None, FileType.FILE_NOT_FOUND) and state.OPTIONS.extension and (len(ext) < 2 or all(c.isdigit() for c in ext)):
+    ext = ext[1:] if ext.startswith('.') else ext
+    if filetype not in (None, FileType.FILE_NOT_FOUND) and state.OPTIONS.extension and (len(ext) < 2 or all(char.isdigit() for char in ext)):
         ext = filetype.lower()
 
-    # join filename + extension
-    if len(ext) != 0:
-        name_ext = name+'.'+ext
-    else:
-        name_ext = name
-
-    # join path and filename
-    try:
-        filename = os.path.join(dirname, name_ext)
-    except (AttributeError, TypeError):
-        pass
+    name_ext = f"{name}.{ext}" if ext else name
+    filename = os.path.join(dirname, name_ext)
 
     filename = filename.replace('@v', config_version)
     filename = filename.replace('@d', config_devicename)

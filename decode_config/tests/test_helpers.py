@@ -7,18 +7,10 @@ import pytest
 from decode_config import models, state
 from decode_config.constants import HIDDEN_PASSWORD
 from decode_config.converters import isscript, rulesread, ruleswrite, scriptread, scriptwrite
+from decode_config.errors import ConfigError
 from decode_config.hardware import HARDWARE
 from decode_config.helpers import float32read, passwordread, passwordwrite, safe_eval
-from decode_config.options import Options
 from decode_config.tests.support import fielddef
-
-
-@pytest.fixture
-def args(monkeypatch):
-    """Default options replacing the module global."""
-    options = Options()
-    monkeypatch.setattr(state, "OPTIONS", options)
-    return options
 
 
 @pytest.fixture
@@ -53,12 +45,12 @@ def test_float32read_passes_through_non_numbers():
     assert float32read("text") == "text"
 
 
-def test_passwordread_hides_the_value_when_requested(args):
-    args.jsonhidepw = True
+def test_passwordread_hides_the_value_when_requested(options):
+    options.jsonhidepw = True
     assert passwordread("secret") == HIDDEN_PASSWORD
 
 
-def test_passwordread_keeps_the_value_by_default(args):
+def test_passwordread_keeps_the_value_by_default(options):
     assert passwordread("secret") == "secret"
 
 
@@ -151,7 +143,7 @@ def test_ruleswrite_compresses_a_long_rule_when_enabled(config):
 
 
 def test_ruleswrite_without_field_definition_raises(config):
-    with pytest.raises(SyntaxError):
+    with pytest.raises(ConfigError):
         ruleswrite("rule")
 
 
@@ -181,5 +173,5 @@ def test_scriptwrite_round_trips_a_compressed_script(config):
 def test_scriptwrite_without_field_definition_raises(config):
     config["valuemapping"]["scripting_used"] = 1
     config["valuemapping"]["scripting_compressed"] = 1
-    with pytest.raises(SyntaxError):
+    with pytest.raises(ConfigError):
         scriptwrite("print(1)")

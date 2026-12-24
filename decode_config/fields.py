@@ -5,48 +5,41 @@ import itertools
 import struct
 
 from decode_config import state
-from decode_config.constants import INTERNAL, SETTINGVAR, STR_CODING, VIRTUAL
-from decode_config.converters import cmnd_converter, read_converter, write_converter
+from decode_config.constants import SETTINGVAR, STR_CODING, VIRTUAL
+from decode_config.converters import SCRIPT_SIZE, cmnd_converter, decoded_text, read_converter, write_converter
 from decode_config.fielddef import bitsread, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_subfielddef, validate_value
 from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, log
+from decode_config.models import FieldDef
 from decode_config.unishox import Unishox
-def is_filtergroup(group):
+
+
+def is_filtergroup(group: str | None) -> bool:
     """
-    Check if group is valid on filter
 
-    @param grooup:
-        group name to check
+    Whether a setting group passes the group filter of the current options.
 
-    @return:
-        True if group is in filter, otherwise False
     """
-    if state.OPTIONS.filter is not None:
-        if group is None:
-            return False
-        if group == VIRTUAL:
-            return True
-        if (INTERNAL.title() not in (groupname.title() for groupname in state.OPTIONS.filter) and group.title() == INTERNAL.title()) \
-            or group.title() not in (groupname.title() for groupname in state.OPTIONS.filter):
-            return False
-    return True
 
-def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
+    if state.OPTIONS.filter is None:
+        return True
+
+    if group is None:
+        return False
+
+    if group == VIRTUAL:
+        return True
+
+    groups = [groupname.title() for groupname in state.OPTIONS.filter]
+    return group.title() in groups
+
+def get_fieldvalue(fieldname: str, fielddef: FieldDef, dobj: bytes, addr: int, idxoffset: int = 0) -> object:
     """
-    Get single field value from definition
 
-    @param fieldname:
-        name of the field
-    @param fielddef:
-        see Settings desc
-    @param dobj:
-        decrypted binary config data
-    @param addr
-        addr within dobj
+    Value of a single field read from the settings data.
 
-    @return:
-        value read from dobj
     """
+
     hardware = fielddef.hardware
     format_ = fielddef.format
     bits = fielddef.address.bits
@@ -130,22 +123,13 @@ def get_fieldvalue(fieldname, fielddef, dobj, addr, idxoffset=0):
 
     return value_
 
-def set_fieldvalue(fielddef, dobj, addr, value):
+def set_fieldvalue(fielddef: FieldDef, dobj: bytearray, addr: int, value: object) -> bytearray:
     """
-    Set single field value from definition
 
-    @param fielddef:
-        see Settings desc
-    @param dobj:
-        decrypted binary config data
-    @param addr
-        addr within dobj
-    @param value
-        new value
+    Settings data with a single field value written into it.
 
-    @return:
-        new decrypted binary config data
     """
+
     format_ = fielddef.format
     formatcnt = get_formatcount(format_)
     singletype, bitsize = get_formattype(format_)
@@ -171,31 +155,13 @@ def set_fieldvalue(fielddef, dobj, addr, value):
 
     return dobj
 
-def get_field(dobj, config_version, fieldname, fielddef, raw=False, addroffset=0, ignoregroup=False, converter=True):
+def get_field(dobj: bytes, config_version: int, fieldname: str | None, fielddef: FieldDef, raw: bool = False, addroffset: int = 0, ignoregroup: bool = False, converter: bool = True) -> object:
     """
-    Get field value from definition
 
-    @param dobj:
-        decrypted binary config data
-    @param config_version:
-        config_version vvalue from Tasmota configuration
-    @param fieldname:
-        name of the field
-    @param fielddef:
-        see Settings desc above
-    @param raw
-        return raw values (True) or converted values (False)
-    @param addroffset
-        use offset for baseaddr (used for recursive calls)
-        for indexed strings: index into indexed string
-    @param ignoregroup
-        ignore selected groups if True, filter by groups otherwise
-    @param converter
-        enable read/write converter if True, raw values otherwise
+    Value or value mapping of a field, filtered by group and converted unless reading raw values.
 
-    @return:
-        field mapping
     """
+
     valuemapping = None
 
     if fieldname == SETTINGVAR or str(fieldname).startswith('/'):    # '/' = setting file definition
@@ -264,28 +230,14 @@ def get_field(dobj, config_version, fieldname, fielddef, raw=False, addroffset=0
 
     return valuemapping
 
-def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroffset=0, filename=""):
-    """
-    Get field value from definition
 
-    @param dobj:
-        decrypted binary config data
-    @param config_version:
-        config_version vvalue from Tasmota configuration
-    @param fieldname:
-        name of the field
-    @param fielddef:
-        see Settings desc above
-    @param restoremapping
-        restore mapping with the new value(s)
-    @param addroffset
-        use offset for baseaddr (used for recursive calls)
-    @param filename
-        related filename (for messages only)
-
-    @return:
-        new decrypted binary config data
+def set_field(dobj: bytearray, config_version: int, fieldname: str, fielddef: FieldDef, restoremapping: object, addroffset: int = 0, filename: str = "") -> bytearray:
     """
+
+    Settings data with the restored value of a field written into it.
+
+    """
+
     # cast unicode
     fieldname = str(fieldname)
 
@@ -510,34 +462,21 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
 
     return dobj
 
-def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedvalue, addroffset=0, idx=None):
-    """
-    Get Tasmota command mapping from given field value definition
 
-    @param cmnds:
-        Tasmota command mapping: { 'group': ['cmnd' <,'cmnd'...>] ... }
-    @param config_version:
-        config_version vvalue from Tasmota configuration
-    @param fieldname:
-        name of the field
-    @param fielddef:
-        see Settings desc above
-    @param valuemapping:
-        data mapping
-    @param mappedvalue
-        mappedvalue mapping with the new value(s)
-    @param addroffset
-        use offset for baseaddr (used for recursive calls)
-    @param idx
-        optional array index
-
-    @return:
-        new Tasmota command mapping
+def set_cmnd(cmnds: dict[str, list[str]], config_version: int, fieldname: str, fielddef: FieldDef, valuemapping: dict[str, object], mappedvalue: object, addroffset: int = 0, idx: list[int] | None = None) -> dict[str, list[str]]:
     """
-    def set_cmnds(cmnds, group, value, idx, fielddef):
+
+    Tasmota command mapping extended with the commands setting one field value.
+
+    """
+
+    def set_cmnds(cmnds: dict[str, list[str]], group: str | None, value: object, idx: list[int] | None, fielddef: FieldDef) -> dict[str, list[str]]:
         """
-        Append the Tasmota command(s) of a value to its group
+
+        Append the Tasmota command or commands of a value to its group.
+
         """
+
         cmnd = cmnd_converter(value, idx, fielddef)
         if group is not None and cmnd is not None:
             if group not in cmnds:
@@ -610,15 +549,15 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
     return cmnds
 
 
-def uncompress_string(value):
+def uncompress_string(value: str) -> str:
     """
-    Decompress the hex encoded Unishox string used for compressed rules and scripts
+
+    Text of the hex encoded Unishox string a compressed rule or script is stored as.
+
     """
-    uncompressed_data = bytearray(3072)
-    compressed = bytes.fromhex(value[1:])
-    Unishox().decompress(compressed[1:], len(compressed[1:]), uncompressed_data, len(uncompressed_data))
-    try:
-        return str(uncompressed_data, STR_CODING).split('\x00')[0]
-    except UnicodeDecodeError as err:
-        log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
-        return str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
+
+    compressed = bytes.fromhex(value[1:])[1:]
+    uncompressed = bytearray(SCRIPT_SIZE)
+    Unishox().decompress(compressed, len(compressed), uncompressed, len(uncompressed))
+
+    return decoded_text(uncompressed)

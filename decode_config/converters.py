@@ -1,230 +1,272 @@
 """Field value converters for scripts and rules."""
 
 import struct
-import sys
 
 from decode_config import state
 from decode_config.constants import HIDDEN_PASSWORD, STR_CODING, UNISHOX_ERRORS
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.fielddef import exec_function, get_fieldlength, get_subfielddef
 from decode_config.helpers import passwordread, passwordwrite
 from decode_config.logs import LogType, log
+from decode_config.models import FieldDef
 from decode_config.unishox import Unishox
-def scriptread(value):
-    """
-    Scripter config helper to read script
-    """
-    if state.CONFIG['valuemapping'].get('scripting_used', 0) == 1:
-        if state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1:
-            # uncompressed compressed string
-            uncompressed_data = bytearray(3072)
-            compressed = bytes.fromhex(value)
-            try:
-                Unishox().decompress(compressed, len(compressed), uncompressed_data, len(uncompressed_data))
-            except UNISHOX_ERRORS:
-                return value
-            try:
-                uncompressed_str = str(uncompressed_data, STR_CODING).split('\x00')[0]
-            except UnicodeDecodeError as err:
-                log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
-                uncompressed_str = str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
-            return uncompressed_str
-        return value
-    return False
 
-def scriptwrite(value):
-    """
-    Scripter config helper to write script
-    """
-    if state.CONFIG['valuemapping'].get('scripting_used', 0) == 1:
-        if state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1:
-            # compressed uncompressed string
-            fielddef = state.CONFIG['info'].template.get('script', None)
-            if fielddef is None:
-                print("wrong setting for 'script'", file=sys.stderr)
-                raise SyntaxError('SETTING error')
-            compressed_data = bytearray(get_fieldlength(fielddef))
-            if isinstance(value, str):
-                uncompressed_data = bytes(value, STR_CODING)
-            else:
-                uncompressed_data = value
-            Unishox().compress(uncompressed_data, len(uncompressed_data), compressed_data, len(compressed_data))
-            index0 = compressed_data.find(b'\x00')
-            if index0 >= 0:
-                compressed_data = compressed_data[:index0]
-            return compressed_data
-        return value
-    return False
+RULES_SIZE = 512
+SCRIPT_SIZE = 3072
 
-def isscript(value):
-    """
-    Rules config helper
-    """
-    if state.CONFIG['valuemapping'].get('scripting_used', 0) == 1:
-        return value
-    return False
 
-def rulesread(value):
+def scriptread(value: str) -> str | bool:
     """
-    Scripter config helper to read rules
-    """
-    if state.CONFIG['valuemapping'].get('scripting_used', 0) == 0:
-        # check if string is compressed
-        if len(value) > 2 and value[0] == '\x00':
-            # uncompress string
-            uncompressed_data = bytearray(3072)
-            compressed = bytes.fromhex(value[3:])
-            try:
-                Unishox().decompress(compressed, len(compressed), uncompressed_data, len(uncompressed_data))
-            except UNISHOX_ERRORS:
-                return value
-            try:
-                uncompressed_str = str(uncompressed_data, STR_CODING).split('\x00')[0]
-            except UnicodeDecodeError as err:
-                log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
-                uncompressed_str = str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
-            return uncompressed_str
 
-        # return origin str
+    Script text of a settings value, False when scripting is not used.
+
+    """
+
+    if not scripting_used():
+        return False
+
+    if not scripting_compressed():
         return value
 
-    # scripting is enabled, rule space used for script so rule is invalid and disabled
-    return False
+    uncompressed = unishox_decompress(bytes.fromhex(value))
+    return value if uncompressed is None else uncompressed
 
-def ruleswrite(value):
+
+def scriptwrite(value: str | bytes) -> bytes | bool:
     """
-    Scripter config helper to write rules
 
-    compression for Rules, depends on 'compress_rules_cpu' (SetOption93)
+    Settings value holding the script text, False when scripting is not used.
 
-    If `SetOption93 0`
-      Rule[x][] = 511 char max NULL terminated string (512 with trailing NULL)
-      Rule[x][0] = 0 if the Rule<x> is empty
-      New: in case the string is empty we also enforce:
-      Rule[x][1] = 0   (i.e. we have two conseutive NULLs)
-
-    If `SetOption93 1`
-      If the rule is smaller than 511, it is stored uncompressed. Rule[x][0] is not null.
-      If the rule is empty, Rule[x][0] = 0 and Rule[x][1] = 0;
-      If the rule is bigger than 511, it is stored compressed
-         The first byte of each Rule is always NULL.
-         Rule[x][0] = 0,  if firmware is downgraded, the rule will be considered as empty
-
-         The second byte contains the size of uncompressed rule in 8-bytes blocks (i.e. (len+7)/8 )
-         Maximum rule size is 2KB (2048 bytes per rule), although there is little chances compression ratio will go down to 75%
-         Rule[x][1] = size uncompressed in dwords. If zero, the rule is empty.
-
-         The remaining bytes contain the compressed rule, NULL terminated
     """
-    if state.CONFIG['valuemapping'].get('scripting_used', 0) == 0:
-        fielddef = state.CONFIG['info'].template.get('rules', None)
-        if fielddef is None:
-            print("wrong setting for 'rule'", file=sys.stderr)
-            raise SyntaxError('SETTING error')
-        try:
-            subfielddef = get_subfielddef(fielddef)
-            length = get_fieldlength(subfielddef)
-        except (IndexError, KeyError, TypeError, ValueError):
-            length = 512
-        # check if string should be compressed
-        try:
-            possible_compress = 'compress_rules_cpu' in state.CONFIG['info'].template['flag4'].format
-        except KeyError:
-            possible_compress = False
-        if possible_compress and len(value) > 0 and value[0] != '\x00' and len(value) >= length:
-            # compressed uncompressed string
-            compressed_data = bytearray(length)
-            if isinstance(value, str):
-                uncompressed_data = bytes(value, STR_CODING)
-            else:
-                uncompressed_data = value
-            try:
-                Unishox().compress(uncompressed_data, len(uncompressed_data), compressed_data, len(compressed_data))
-                index0 = compressed_data.find(b'\x00')
-                if index0 >= 0:
-                    compressed_data = compressed_data[:index0]
-            except UNISHOX_ERRORS:
-                return value
 
-            return b'\x00' + struct.pack("B", int((len(value)+7)/8)) + compressed_data
+    if not scripting_used():
+        return False
 
-        if len(value) == 0:
-            return b'\x00\x00'
-
-        # return origin str
+    if not scripting_compressed():
         return value
 
-    # scripting is enabled, rule space used for script so rule is invalid and disabled
+    fielddef = state.CONFIG['info'].template.get('script')
+    if fielddef is None:
+        raise ConfigError(ExitCode.INTERNAL_ERROR, "the settings template has no 'script' definition")
+
+    return unishox_compress(value, get_fieldlength(fielddef))
+
+
+def isscript(value: str) -> str | bool:
+    """
+
+    Value of a rule setting, False while the rule space is used by a script.
+
+    """
+
+    if scripting_used():
+        return value
+
     return False
 
-def read_converter(value, fielddef, raw=False):
+
+def rulesread(value: str) -> str | bool:
     """
-    Convert field value using read converter based on field desc
 
-    @param value:
-        original value
-    @param fielddef
-        field definition - see "Settings dictionary" above
-    @param raw
-        return raw values (True) or converted values (False)
+    Rule text of a settings value, False while the rule space is used by a script.
 
-    @return:
-        (un)converted value
     """
-    readconverter = fielddef.converter.read
 
-    # call password functions even if raw value should be processed
-    if callable(readconverter) and passwordread == readconverter:   # pylint: disable=comparison-with-callable
-        raw = False
+    if scripting_used():
+        return False
 
-    if not raw and readconverter is not None and readconverter is not False:
-        value = exec_function(readconverter, value)
-    if not raw and readconverter is False:
-        value = False
+    # a stored rule starts with a NUL byte and the uncompressed size when it is compressed
+    if len(value) > 2 and value[0] == '\x00':
+        uncompressed = unishox_decompress(bytes.fromhex(value[3:]))
+        return value if uncompressed is None else uncompressed
 
     return value
 
-def write_converter(value, fielddef, raw=False):
+
+def ruleswrite(value: str | bytes) -> bytes | str | bool:
     """
-    Convert field value using write converter based on field desc
 
-    @param value:
-        original value
-    @param fielddef
-        field definition - see "Settings dictionary" above
-    @param raw
-        return raw values (True) or converted values (False)
+    Settings value holding the rule text, False while the rule space is used by a script.
 
-    @return:
-        (un)converted value
+    A rule is stored uncompressed while `SetOption93` is off. With it on, an empty rule is two NUL
+    bytes and a rule at least the size of its field is stored compressed: a NUL byte, the
+    uncompressed size in 8 byte blocks, then the compressed text.
+
     """
-    writeconverter = fielddef.converter.write
 
-    # call password functions even if raw value should be processed
-    if callable(writeconverter) and passwordwrite == writeconverter:   # pylint: disable=comparison-with-callable
-        raw = False
+    if scripting_used():
+        return False
 
-    if not raw and writeconverter is not None:
-        value = exec_function(writeconverter, value)
+    length = rules_fieldlength()
+    if should_compress_rules(value, length):
+        try:
+            compressed = unishox_compress(value, length)
+        except UNISHOX_ERRORS:
+            return value
+        return b'\x00' + struct.pack("B", (len(value) + 7) // 8) + compressed
+
+    if len(value) == 0:
+        return b'\x00\x00'
 
     return value
 
-def cmnd_converter(value, idx, fielddef):    # pylint: disable=unused-argument
+
+def scripting_used() -> bool:
     """
-    Tasmota command(s) that set a value, None when the value cannot be sent
+
+    Whether the settings data uses the scripting space.
+
     """
-    result = None
+
+    return state.CONFIG['valuemapping'].get('scripting_used', 0) == 1
+
+
+def scripting_compressed() -> bool:
+    """
+
+    Whether the scripting space holds Unishox compressed text.
+
+    """
+
+    return state.CONFIG['valuemapping'].get('scripting_compressed', 0) == 1
+
+
+def rules_fieldlength() -> int:
+    """
+
+    Size of one rule field, the Tasmota default when the template does not define it.
+
+    """
+
+    fielddef = state.CONFIG['info'].template.get('rules')
+    if fielddef is None:
+        raise ConfigError(ExitCode.INTERNAL_ERROR, "the settings template has no 'rules' definition")
+
+    try:
+        return get_fieldlength(get_subfielddef(fielddef))
+    except (IndexError, KeyError, TypeError, ValueError):
+        return RULES_SIZE
+
+
+def should_compress_rules(value: str | bytes, length: int) -> bool:
+    """
+
+    Whether a rule text has to be stored compressed for this platform and size.
+
+    """
+
+    flag4 = state.CONFIG['info'].template.get('flag4')
+    if flag4 is None or 'compress_rules_cpu' not in flag4.format:
+        return False
+
+    return len(value) > 0 and value[0] != '\x00' and len(value) >= length
+
+
+def unishox_decompress(compressed: bytes) -> str | None:
+    """
+
+    Text of a Unishox compressed setting, None when it cannot be decompressed.
+
+    """
+
+    uncompressed = bytearray(SCRIPT_SIZE)
+    try:
+        Unishox().decompress(compressed, len(compressed), uncompressed, len(uncompressed))
+    except UNISHOX_ERRORS:
+        return None
+
+    return decoded_text(uncompressed)
+
+
+def decoded_text(uncompressed: bytearray) -> str:
+    """
+
+    Text up to the first NUL byte of a decompressed setting.
+
+    """
+
+    try:
+        return str(uncompressed, STR_CODING).split('\x00')[0]
+    except UnicodeDecodeError as err:
+        log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
+        return str(uncompressed, STR_CODING, 'backslashreplace').split('\x00')[0]
+
+
+def unishox_compress(value: str | bytes, size: int) -> bytes:
+    """
+
+    Unishox compression of a setting value into `size` bytes.
+
+    """
+
+    text = bytes(value, STR_CODING) if isinstance(value, str) else value
+    compressed = bytearray(size)
+    Unishox().compress(text, len(text), compressed, len(compressed))
+
+    end = compressed.find(b'\x00')
+    return compressed[:end] if end >= 0 else compressed
+
+
+def read_converter(value: object, fielddef: FieldDef, raw: bool = False) -> object:
+    """
+
+    Field value with its read converter applied, unchanged when reading raw values.
+
+    """
+
+    readconverter = fielddef.converter.read
+
+    # passwords are always converted, their raw value must not reach the output
+    if readconverter is passwordread:
+        raw = False
+
+    if raw or readconverter is None:
+        return value
+
+    if readconverter is False:
+        return False
+
+    return exec_function(readconverter, value)
+
+
+def write_converter(value: object, fielddef: FieldDef, raw: bool = False) -> object:
+    """
+
+    Field value with its write converter applied.
+
+    """
+
+    writeconverter = fielddef.converter.write
+
+    if writeconverter is passwordwrite:
+        raw = False
+
+    if raw or writeconverter is None:
+        return value
+
+    return exec_function(writeconverter, value)
+
+
+def cmnd_converter(value: object, idx: int | list[int], fielddef: FieldDef) -> object:
+    """
+
+    Tasmota command or commands setting a value, None when the value cannot be sent.
+
+    """
 
     readconverter = fielddef.converter.read
     writeconverter = fielddef.converter.write
-    if (callable(readconverter) and readconverter == passwordread) or (callable(writeconverter) and writeconverter == passwordwrite):   # pylint: disable=comparison-with-callable
-        if value == HIDDEN_PASSWORD:
-            return None
-        result = value
+    hidden = readconverter is passwordread or writeconverter is passwordwrite
+    if hidden and value == HIDDEN_PASSWORD:
+        return None
+
+    result = value if hidden else None
 
     tasmotacmnd = fielddef.data.command.tasmota if fielddef.data.command else None
+    if isinstance(tasmotacmnd, list):
+        return [exec_function(cmnd, value, idx) for cmnd in tasmotacmnd]
+
     if tasmotacmnd:
-        if isinstance(tasmotacmnd, list):
-            return [exec_function(cmnd, value, idx) for cmnd in tasmotacmnd]
         return exec_function(tasmotacmnd, value, idx)
 
     return result

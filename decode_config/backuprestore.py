@@ -41,8 +41,7 @@ def backup_json(backup_filename: str, config: dict[str, object]) -> None:
     """Write the grouped configuration mapping as a JSON file."""
 
     with open(backup_filename, "w", encoding=STR_CODING) as backupfp:
-        backupfp.write(get_jsonstr(config["groupmapping"], state.OPTIONS.jsonsort, state.OPTIONS.jsonindent,
-                                   state.OPTIONS.jsoncompact, state.OPTIONS.jsonheader))
+        backupfp.write(get_jsonstr(config["groupmapping"], state.OPTIONS))
 
 
 BACKUP_WRITERS = {
