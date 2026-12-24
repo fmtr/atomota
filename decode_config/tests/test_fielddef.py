@@ -4,8 +4,10 @@ import argparse
 import sys
 
 import pytest
+import pydantic
 
-from decode_config import core, state
+from decode_config import core, models, state
+from decode_config.tests.support import fielddef
 
 
 ESP82 = core.Esp.ESP82
@@ -22,7 +24,8 @@ def args(monkeypatch):
 @pytest.fixture
 def config(monkeypatch):
     """Runtime configuration with an empty template replacing the module global."""
-    runtime = {"valuemapping": {}, "info": core.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={})}
+    info = models.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={}, textpools={})
+    runtime = {"valuemapping": {}, "info": info}
     monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
@@ -30,34 +33,68 @@ def config(monkeypatch):
 @pytest.fixture
 def textpool(monkeypatch):
     """Runtime configuration with a text index pool replacing the module global."""
-    template = {core.SETTINGVAR: {"TEXTINDEX_ESP82xx": ["POOL_ONE", "POOL_TWO", "SET_MAX"]}}
-    runtime = {"valuemapping": {}, "info": core.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template=template)}
+    textpools = {"TEXTINDEX_ESP82xx": ["POOL_ONE", "POOL_TWO", "SET_MAX"]}
+    info = models.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={}, textpools=textpools)
+    runtime = {"valuemapping": {}, "info": info}
     monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
 
-def test_get_fielddef_reads_a_four_item_definition():
-    fielddef = (ESP82, "B", 0x04, None)
-    assert core.get_fielddef(fielddef, fields="hardware, format_, baseaddr, datadef") == (ESP82, "B", 0x04, None)
+def test_fielddef_reads_a_four_item_definition():
+    field = fielddef(ESP82, "B", 0x04, None)
+    assert field.hardware == ESP82
+    assert field.format == "B"
+    assert field.address.base == 0x04
+    assert field.data.array is None
+    assert field.converter.read is None
 
 
-def test_get_fielddef_reads_a_five_item_definition_with_converter():
-    fielddef = (ESP82, "B", 0x04, None, core.passwordread)
-    assert core.get_fielddef(fielddef, fields="readconverter") == core.passwordread
+def test_fielddef_reads_a_five_item_definition_with_converter():
+    field = fielddef(ESP82, "B", 0x04, None, core.passwordread)
+    assert field.converter.read is core.passwordread
+    assert field.converter.write is None
 
 
-def test_get_fielddef_splits_a_read_write_converter_pair():
-    fielddef = (ESP82, "B", 0x04, None, ("$ + 1", "$ - 1"))
-    assert core.get_fielddef(fielddef, fields="readconverter, writeconverter") == ("$ + 1", "$ - 1")
+def test_fielddef_splits_a_read_write_converter_pair():
+    field = fielddef(ESP82, "B", 0x04, None, ("$ + 1", "$ - 1"))
+    assert (field.converter.read, field.converter.write) == ("$ + 1", "$ - 1")
 
 
-def test_get_fielddef_reads_a_dict_definition():
-    fielddef = (ESP82, {"sub": (ESP82, "B", 0x10, None)}, None, None)
-    assert core.get_fielddef(fielddef, fields="format_") == {"sub": (ESP82, "B", 0x10, None)}
+def test_fielddef_reads_a_dict_definition():
+    field = fielddef(ESP82, {"sub": (ESP82, "B", 0x10, None)}, 0, None)
+    assert field.format["sub"].address.base == 0x10
+
+
+def test_fielddef_reads_bit_addressing():
+    field = fielddef(ESP82, "L", [0x08, 3, 5], None)
+    assert (field.address.base, field.address.bits, field.address.bitshift) == (0x08, 3, 5)
+
+
+def test_fielddef_reads_a_validator_and_command():
+    field = fielddef(ESP82, "B", 0x04, ([4], "$ < 10", ("Group", "Cmnd")))
+    assert field.data.array == [4]
+    assert field.data.validator == "$ < 10"
+    assert (field.data.command.group, field.data.command.tasmota) == ("Group", "Cmnd")
+
+
+def test_fielddef_turns_a_single_array_length_into_a_list():
+    assert fielddef(ESP82, "B", 0x04, 4).data.array == [4]
+
+
+def test_fielddef_resolves_a_text_pool_index(textpool):
+    assert fielddef(ESP82, "s", [0x08, "POOL_TWO"], None).strindex == 1
+
+
+def test_fielddef_reports_an_unknown_text_pool_index_as_minus_one(config):
+    assert fielddef(ESP82, "s", [0x08, "POOL_MISSING"], None).strindex == -1
+
+
+def test_fielddef_has_no_text_index_without_a_pool_name():
+    assert fielddef(ESP82, "s", 0x08, None).strindex is None
 
 
 @pytest.mark.parametrize(
-    "fielddef",
+    "definition",
     [
         None,
         "text",
@@ -70,44 +107,31 @@ def test_get_fielddef_reads_a_dict_definition():
         (ESP82, "B", [0x04, "bits", 0], None),
         (ESP82, "B", [0x04, 1, "shift"], None),
         (ESP82, "B", "address", None),
+        (ESP82, "B", None, None),
         (ESP82, "B", 0x04, (None, 12)),
         (ESP82, "B", 0x04, (None, None, ("group", 12))),
         (ESP82, "B", 0x04, (None, None, ("group", "CMND", "extra"))),
         (ESP82, "B", 0x04, (None, None, ("group",))),
         (ESP82, "B", 0x04, (None, None, (12, "CMND"))),
         (ESP82, "B", 0x04, "data"),
-        (ESP82, "B", 0x04, (None, 12)),
         (ESP82, "B", 0x04, None, ("read", "write", "extra")),
     ],
 )
-def test_get_fielddef_rejects_invalid_definitions(fielddef):
-    with pytest.raises(SyntaxError):
-        core.get_fielddef(fielddef)
+def test_fielddef_rejects_invalid_definitions(definition):
+    with pytest.raises(pydantic.ValidationError):
+        models.FieldDef.model_validate(definition)
 
 
-def test_get_fielddef_turns_a_single_array_length_into_a_list():
-    fielddef = (ESP82, "B", 0x04, 4)
-    assert core.get_fielddef(fielddef, fields="arraydef") == [4]
+def test_text_index_reads_the_position_in_the_text_pool(textpool):
+    assert state.CONFIG['info'].text_index(ESP82, "POOL_TWO") == 1
 
 
-def test_get_fielddef_reads_bit_addressing():
-    fielddef = (ESP82, "L", [0x08, 3, 5], None)
-    assert core.get_fielddef(fielddef, fields="baseaddr, bits, bitshift") == (0x08, 3, 5)
+def test_text_index_reports_unknown_names_as_minus_one(textpool):
+    assert state.CONFIG['info'].text_index(ESP82, "POOL_MISSING") == -1
 
 
-def test_get_fielddef_resolves_a_text_pool_index(textpool):
-    fielddef = (ESP82, "s", [0x08, "POOL_TWO"], None)
-    assert core.get_fielddef(fielddef, fields="strindex") == 1
-
-
-def test_get_fielddef_reports_an_unknown_text_pool_index_as_minus_one(config):
-    fielddef = (ESP82, "s", [0x08, "POOL_MISSING"], None)
-    assert core.get_fielddef(fielddef, fields="strindex") == -1
-
-
-def test_get_fielddef_reads_a_validator_and_command():
-    fielddef = (ESP82, "B", 0x04, ([4], "$ < 10", ("Group", "Cmnd")))
-    assert core.get_fielddef(fielddef, fields="validate, group, tasmotacmnd") == ("$ < 10", "Group", "Cmnd")
+def test_text_index_reports_a_missing_pool_as_minus_one(config):
+    assert state.CONFIG['info'].text_index(ESP82, "POOL_ONE") == -1
 
 
 @pytest.mark.parametrize(
@@ -154,84 +178,73 @@ def test_get_formattype_reads_the_type_and_element_size(format_, formattype, bit
     ],
 )
 def test_get_fieldminmax_reports_the_value_range(format_, minmax):
-    low, high = core.get_fieldminmax((ESP82, format_, 0x04, None))
+    low, high = core.get_fieldminmax(fielddef(ESP82, format_, 0x04, None))
     assert (low, high) == minmax
 
 
 def test_get_fieldminmax_scales_the_maximum_by_the_prefix_count():
-    low, high = core.get_fieldminmax((ESP82, "4B", 0x04, None))
+    low, high = core.get_fieldminmax(fielddef(ESP82, "4B", 0x04, None))
     assert (low, high) == (0, 4 * 0xFF)
 
 
 @pytest.mark.parametrize(
-    "fielddef, length",
+    "definition, length",
     [
         ((ESP82, "<L", 0x08, None), 4),
         ((ESP82, "512s", 0x100, None), 512),
         ((ESP82, "B", 0x08, [4]), 4),
         ((ESP82, "B", 0x08, [2, 3]), 6),
-        ((ESP82, {"one": (ESP82, "B", 0x08, None), "two": (ESP82, "I", 0x0C, None)}, None, None), 5),
-        ((ESP82, {"one": (ESP82, "B", 0x08, None), "two": (ESP82, "I", 0x08, None)}, None, None), 1),
+        ((ESP82, {"one": (ESP82, "B", 0x08, None), "two": (ESP82, "I", 0x0C, None)}, 0, None), 5),
+        ((ESP82, {"one": (ESP82, "B", 0x08, None), "two": (ESP82, "I", 0x08, None)}, 0, None), 1),
     ],
 )
-def test_get_fieldlength_sums_the_field_size(fielddef, length):
-    assert core.get_fieldlength(fielddef) == length
+def test_get_fieldlength_sums_the_field_size(definition, length):
+    assert core.get_fieldlength(fielddef(*definition)) == length
 
 
 def test_get_subfielddef_drops_the_outer_array_level():
-    assert core.get_subfielddef((ESP82, "B", 0x08, [2, 3])) == (ESP82, "B", 0x08, [3])
+    assert core.get_subfielddef(fielddef(ESP82, "B", 0x08, [2, 3])).data.array == [3]
 
 
 def test_get_subfielddef_removes_the_array_at_the_last_level():
-    assert core.get_subfielddef((ESP82, "B", 0x08, [3])) == (ESP82, "B", 0x08, None)
+    assert core.get_subfielddef(fielddef(ESP82, "B", 0x08, [3])).data.array is None
 
 
 def test_get_subfielddef_keeps_the_converter():
-    fielddef = (ESP82, "B", 0x08, [2], core.passwordread)
-    assert core.get_subfielddef(fielddef) == (ESP82, "B", 0x08, None, core.passwordread)
+    subfield = core.get_subfielddef(fielddef(ESP82, "B", 0x08, [2], core.passwordread))
+    assert subfield.converter.read is core.passwordread
 
 
 def test_get_subfielddef_keeps_the_validator():
-    fielddef = (ESP82, "B", 0x08, ([2], "$ < 10"))
-    assert core.get_subfielddef(fielddef) == (ESP82, "B", 0x08, (None, "$ < 10"))
+    subfield = core.get_subfielddef(fielddef(ESP82, "B", 0x08, ([2], "$ < 10")))
+    assert subfield.data.validator == "$ < 10"
+
+
+def test_get_subfielddef_keeps_the_rest_of_the_definition():
+    subfield = core.get_subfielddef(fielddef(ESP82, "B", 0x08, [2, 3]))
+    assert subfield.hardware == ESP82
+    assert subfield.format == "B"
+    assert subfield.address.base == 0x08
 
 
 def test_validate_value_accepts_values_inside_the_expression_range():
-    assert core.validate_value(9, (ESP82, "B", 0x04, (None, "$ < 10"))) is True
+    assert core.validate_value(9, fielddef(ESP82, "B", 0x04, (None, "$ < 10"))) is True
 
 
 def test_validate_value_rejects_values_outside_the_expression_range():
-    assert core.validate_value(11, (ESP82, "B", 0x04, (None, "$ < 10"))) is False
+    assert core.validate_value(11, fielddef(ESP82, "B", 0x04, (None, "$ < 10"))) is False
 
 
 def test_validate_value_always_accepts_zero():
-    assert core.validate_value(0, (ESP82, "B", 0x04, (None, "$ > 10"))) is True
-
-
-def test_validate_value_accepts_a_callable_validator():
-    fielddef = (ESP82, "B", 0x04, (None, lambda value: value % 2 == 0))
-    assert core.validate_value(4, fielddef) is True
-    assert core.validate_value(5, fielddef) is False
+    assert core.validate_value(0, fielddef(ESP82, "B", 0x04, (None, "$ > 10"))) is True
 
 
 def test_validate_value_treats_a_failing_validator_as_invalid():
-    assert core.validate_value("text", (ESP82, "s", 0x04, (None, "$ < 10"))) is False
+    assert core.validate_value("text", fielddef(ESP82, "s", 0x04, (None, "$ < 10"))) is False
 
 
 def test_validate_value_accepts_values_without_a_validator():
-    assert core.validate_value(7, (ESP82, "B", 0x04, None)) is True
-
-
-def test_get_strindex_reads_the_position_in_the_text_pool(textpool):
-    assert core.get_strindex(ESP82, "POOL_TWO") == 1
-
-
-def test_get_strindex_reports_unknown_names_as_minus_one(textpool):
-    assert core.get_strindex(ESP82, "POOL_MISSING") == -1
-
-
-def test_get_strindex_reports_a_missing_pool_as_minus_one(config):
-    assert core.get_strindex(ESP82, "POOL_ONE") == -1
+    assert core.validate_value(7, fielddef(ESP82, "B", 0x04, None)) is True
 
 
 def test_exec_function_calls_a_callable_validator():
@@ -256,52 +269,55 @@ def test_exec_function_evaluates_a_string_with_the_index_macro(config):
 
 
 def test_read_converter_applies_the_read_converter(config):
-    fielddef = (ESP82, "B", 0x04, None, "$ + 1")
-    assert core.read_converter(5, fielddef) == 6
+    assert core.read_converter(5, fielddef(ESP82, "B", 0x04, None, "$ + 1")) == 6
 
 
 def test_read_converter_skips_the_converter_for_raw_values(config):
-    fielddef = (ESP82, "B", 0x04, None, "$ + 1")
-    assert core.read_converter(5, fielddef, raw=True) == 5
+    assert core.read_converter(5, fielddef(ESP82, "B", 0x04, None, "$ + 1"), raw=True) == 5
 
 
 def test_read_converter_hides_a_disabled_field(config):
-    fielddef = (ESP82, "B", 0x04, None, False)
-    assert core.read_converter(5, fielddef) is False
+    assert core.read_converter(5, fielddef(ESP82, "B", 0x04, None, False)) is False
 
 
 def test_read_converter_still_applies_the_password_converter_for_raw_values(args, config):
     args.jsonhidepw = True
-    fielddef = (ESP82, "s", 0x04, None, core.passwordread)
-    assert core.read_converter("secret", fielddef, raw=True) == core.HIDDEN_PASSWORD
+    field = fielddef(ESP82, "s", 0x04, None, core.passwordread)
+    assert core.read_converter("secret", field, raw=True) == core.HIDDEN_PASSWORD
 
 
 def test_write_converter_applies_the_write_converter(config):
-    fielddef = (ESP82, "B", 0x04, None, (None, "$ - 1"))
-    assert core.write_converter(5, fielddef) == 4
+    assert core.write_converter(5, fielddef(ESP82, "B", 0x04, None, (None, "$ - 1"))) == 4
 
 
 def test_write_converter_skips_the_converter_for_raw_values(config):
-    fielddef = (ESP82, "B", 0x04, None, (None, "$ - 1"))
-    assert core.write_converter(5, fielddef, raw=True) == 5
+    field = fielddef(ESP82, "B", 0x04, None, (None, "$ - 1"))
+    assert core.write_converter(5, field, raw=True) == 5
 
 
 def test_write_converter_keeps_a_field_without_converter(config):
-    assert core.write_converter(5, (ESP82, "B", 0x04, None)) == 5
+    assert core.write_converter(5, fielddef(ESP82, "B", 0x04, None)) == 5
 
 
 def test_cmnd_converter_uses_the_tasmota_command(config):
-    assert core.cmnd_converter(5, [1], None, None, "'Cmnd {}'.format($)") == "Cmnd 5"
+    field = fielddef(ESP82, "B", 0x04, (None, None, ("Group", "'Cmnd {}'.format($)")))
+    assert core.cmnd_converter(5, [1], field) == "Cmnd 5"
+
+
+def test_cmnd_converter_repeats_the_command_for_each_name(config):
+    field = fielddef(ESP82, "B", 0x04, (None, None, ("Group", ("'CmndA {}'.format($)", "'CmndB {}'.format($)"))))
+    assert core.cmnd_converter(5, [1], field) == ["CmndA 5", "CmndB 5"]
 
 
 def test_cmnd_converter_reports_no_command_without_a_command_definition(config):
-    assert core.cmnd_converter(5, [1], None, None, None) is None
+    assert core.cmnd_converter(5, [1], fielddef(ESP82, "B", 0x04, None)) is None
 
 
 def test_cmnd_converter_drops_a_hidden_password(config):
-    fielddef_converter = core.passwordread
-    assert core.cmnd_converter(core.HIDDEN_PASSWORD, [1], fielddef_converter, None, None) is None
+    field = fielddef(ESP82, "s", 0x04, None, core.passwordread)
+    assert core.cmnd_converter(core.HIDDEN_PASSWORD, [1], field) is None
 
 
 def test_cmnd_converter_keeps_a_visible_password(config):
-    assert core.cmnd_converter("secret", [1], core.passwordread, None, None) == "secret"
+    field = fielddef(ESP82, "s", 0x04, None, core.passwordread)
+    assert core.cmnd_converter("secret", [1], field) == "secret"

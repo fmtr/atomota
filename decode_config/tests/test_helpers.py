@@ -5,7 +5,8 @@ import struct
 
 import pytest
 
-from decode_config import core, state
+from decode_config import core, models, state
+from decode_config.tests.support import fielddef
 
 
 @pytest.fixture
@@ -19,7 +20,8 @@ def args(monkeypatch):
 @pytest.fixture
 def config(monkeypatch):
     """Empty runtime configuration replacing the module global."""
-    runtime = {"valuemapping": {}, "info": core.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={})}
+    info = models.ConfigInfo(hardware=0, version=0, template_version=0, template_size=0, template={}, textpools={})
+    runtime = {"valuemapping": {}, "info": info}
     monkeypatch.setattr(state, "CONFIG", runtime)
     return runtime
 
@@ -87,19 +89,6 @@ def test_safe_eval_does_not_leak_scope_into_the_module():
     assert scope == {"x": 1}
 
 
-def test_pick_fields_single_name_returns_the_value():
-    assert core.pick_fields("a", {"a": 1, "b": 2}) == 1
-
-
-def test_pick_fields_several_names_returns_a_tuple_in_order():
-    assert core.pick_fields(" b , a ", {"a": 1, "b": 2}) == (2, 1)
-
-
-def test_pick_fields_unknown_name_raises():
-    with pytest.raises(KeyError):
-        core.pick_fields("c", {"a": 1})
-
-
 def test_isscript_is_false_without_scripting(config):
     assert core.isscript("value") is False
 
@@ -125,8 +114,8 @@ def test_rulesread_keeps_a_truncated_marker(config):
 
 def test_rulesread_decompresses_a_compressed_rule(config):
     rule = "on button1#state do power1 toggle end" * 20
-    config["info"].template["rules"] = (core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
-    config["info"].template["flag4"] = (None, {"compress_rules_cpu": 1})
+    config["info"].template["rules"] = fielddef(core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
+    config["info"].template["flag4"] = fielddef(0, {"compress_rules_cpu": (core.HARDWARE.get_bitmask(0), "B", 0, None)}, 0, None)
     compressed = core.ruleswrite(rule)
     stored = "\x00" + bytes(compressed[1:]).hex()
     assert core.rulesread(stored) == rule
@@ -138,18 +127,18 @@ def test_ruleswrite_is_disabled_when_scripting_is_used(config):
 
 
 def test_ruleswrite_empties_the_rule_field(config):
-    config["info"].template["rules"] = (core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
+    config["info"].template["rules"] = fielddef(core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
     assert core.ruleswrite("") == b"\x00\x00"
 
 
 def test_ruleswrite_keeps_a_short_rule(config):
-    config["info"].template["rules"] = (core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
+    config["info"].template["rules"] = fielddef(core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
     assert core.ruleswrite("short rule") == "short rule"
 
 
 def test_ruleswrite_compresses_a_long_rule_when_enabled(config):
-    config["info"].template["rules"] = (core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
-    config["info"].template["flag4"] = (None, {"compress_rules_cpu": 1})
+    config["info"].template["rules"] = fielddef(core.HARDWARE.get_bitmask(0), "512s", 0x100, None)
+    config["info"].template["flag4"] = fielddef(0, {"compress_rules_cpu": (core.HARDWARE.get_bitmask(0), "B", 0, None)}, 0, None)
     rule = "on button1#state do power1 toggle end" * 20
     compressed = core.ruleswrite(rule)
     assert compressed[0] == 0
@@ -178,7 +167,7 @@ def test_scriptwrite_is_disabled_without_scripting(config):
 def test_scriptwrite_round_trips_a_compressed_script(config):
     config["valuemapping"]["scripting_used"] = 1
     config["valuemapping"]["scripting_compressed"] = 1
-    config["info"].template["script"] = (core.HARDWARE.get_bitmask(0), "3072s", 0x100, None)
+    config["info"].template["script"] = fielddef(core.HARDWARE.get_bitmask(0), "3072s", 0x100, None)
     script = "status 0;" * 30
     compressed = core.scriptwrite(script)
     assert len(compressed) < len(script)

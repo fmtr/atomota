@@ -11,7 +11,7 @@ from decode_config.errors import ExitCode
 from decode_config.fields import get_field, is_filtergroup, set_cmnd, set_field
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, lineno, log
-from decode_config.models import Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
+from decode_config.models import FieldAddress, FieldCommand, FieldData, FieldDef, Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
 from decode_config.settingfiles import mapping2setting, setting2mapping
 from decode_config import state
 def bin2mapping(config, raw=False):
@@ -71,10 +71,16 @@ def bin2mapping(config, raw=False):
             log(ExitCode.DATA_CRC_ERROR, f"Data CRC error, read 0x{cfg_crc:4x} should be 0x{get_settingcrc(config['decode'][:config['info'].template_size]):4x}", type_=LogType.WARNING, line=lineno())
 
     # get valuemapping
+    root = FieldDef(
+        hardware=Esp.ESP,
+        format=config['info'].template,
+        address=FieldAddress(base=0),
+        data=FieldData(command=FieldCommand(group=VIRTUAL)),
+    )
     if raw:
-        valuemapping = get_field(config['decode'], config['info'].hardware, None, (Esp.ESP, config['info'].template, 0, (None, None, (VIRTUAL, None))), ignoregroup=True, converter=False)
+        valuemapping = get_field(config['decode'], config['info'].hardware, None, root, ignoregroup=True, converter=False)
     else:
-        valuemapping = get_field(config['decode'], config['info'].hardware, None, (Esp.ESP, config['info'].template, 0, (None, None, (VIRTUAL, None))), ignoregroup=False)
+        valuemapping = get_field(config['decode'], config['info'].hardware, None, root, ignoregroup=False)
         # remove keys having empty object
         if valuemapping is not None:
             for key in {k: v for k, v in valuemapping.items() if isinstance(v, (dict, list, tuple)) and len(valuemapping[k]) == 0}:
@@ -171,12 +177,12 @@ def mapping2bin(config, jsonconfig, filename=""):
         cfg_crc32_setting = config['info'].template.get('cfg_crc32', None)
         if cfg_crc32_setting is not None:
             crc32 = get_settingcrc32(_buffer[:config['info'].template_size])
-            struct.pack_into(cfg_crc32_setting[1], _buffer, cfg_crc32_setting[2], crc32)
+            struct.pack_into(cfg_crc32_setting.format, _buffer, cfg_crc32_setting.address.base, crc32)
         else:
             cfg_crc_setting = config['info'].template.get('cfg_crc', None)
             if cfg_crc_setting is not None:
                 crc = get_settingcrc(_buffer[:config['info'].template_size])
-                struct.pack_into(cfg_crc_setting[1], _buffer, cfg_crc_setting[2], crc)
+                struct.pack_into(cfg_crc_setting.format, _buffer, cfg_crc_setting.address.base, crc)
         return _buffer
 
     log(ExitCode.UNSUPPORTED_VERSION, f"File '{filename}', Tasmota configuration version v{get_versionstr(config['info'].version)} not supported", type_=LogType.WARNING)

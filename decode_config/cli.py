@@ -361,7 +361,7 @@ def parseargs():
                         choices=output_formats,
                         default=DEFAULTS['common']['outputformat'],
                         help=f"display output format (default: '{DEFAULTS['common']['outputformat']}')")
-    groups = get_grouplist(SETTINGS[0].settings)
+    groups = get_grouplist(SETTINGS[0].fields)
     if VIRTUAL in groups:
         groups.remove(VIRTUAL)
     groups.append('Settings')

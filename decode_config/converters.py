@@ -2,13 +2,14 @@
 
 import struct
 import sys
+
+from decode_config import state
 from decode_config.constants import HIDDEN_PASSWORD, STR_CODING, UNISHOX_ERRORS
 from decode_config.errors import ExitCode
-from decode_config.fielddef import exec_function, get_fielddef, get_fieldlength, get_subfielddef
+from decode_config.fielddef import exec_function, get_fieldlength, get_subfielddef
 from decode_config.helpers import passwordread, passwordwrite
 from decode_config.logs import LogType, lineno, log
 from decode_config.unishox import Unishox
-from decode_config import state
 def scriptread(value):
     """
     Scripter config helper to read script
@@ -127,8 +128,8 @@ def ruleswrite(value):
             length = 512
         # check if string should be compressed
         try:
-            possible_compress = state.CONFIG['info'].template['flag4'][1]['compress_rules_cpu']
-        except (IndexError, KeyError, TypeError):
+            possible_compress = 'compress_rules_cpu' in state.CONFIG['info'].template['flag4'].format
+        except KeyError:
             possible_compress = False
         if possible_compress and len(value) > 0 and value[0] != '\x00' and len(value) >= length:
             # compressed uncompressed string
@@ -170,7 +171,7 @@ def read_converter(value, fielddef, raw=False):
     @return:
         (un)converted value
     """
-    readconverter = get_fielddef(fielddef, fields='readconverter')
+    readconverter = fielddef.converter.read
 
     # call password functions even if raw value should be processed
     if callable(readconverter) and passwordread == readconverter:   # pylint: disable=comparison-with-callable
@@ -197,7 +198,7 @@ def write_converter(value, fielddef, raw=False):
     @return:
         (un)converted value
     """
-    writeconverter = get_fielddef(fielddef, fields='writeconverter')
+    writeconverter = fielddef.converter.write
 
     # call password functions even if raw value should be processed
     if callable(writeconverter) and passwordwrite == writeconverter:   # pylint: disable=comparison-with-callable
@@ -208,32 +209,23 @@ def write_converter(value, fielddef, raw=False):
 
     return value
 
-def cmnd_converter(value, idx, readconverter, writeconverter, tasmotacmnd):    # pylint: disable=unused-argument
+def cmnd_converter(value, idx, fielddef):    # pylint: disable=unused-argument
     """
-    Convert field value into Tasmota command if available
-
-    @param value:
-        original value
-    @param idx
-        array index
-    @param readconverter
-        <function> to convert value from binary object to JSON
-    @param writeconverter
-        <function> to convert value from JSON back to binary object
-    @param tasmotacmnd
-        <function> convert data into Tasmota command function
-
-    @return:
-        converted value, list of values or None if unable to convert
+    Tasmota command(s) that set a value, None when the value cannot be sent
     """
     result = None
 
+    readconverter = fielddef.converter.read
+    writeconverter = fielddef.converter.write
     if (callable(readconverter) and readconverter == passwordread) or (callable(writeconverter) and writeconverter == passwordwrite):   # pylint: disable=comparison-with-callable
         if value == HIDDEN_PASSWORD:
             return None
         result = value
 
-    if tasmotacmnd is not None and (callable(tasmotacmnd) or len(tasmotacmnd) > 0):
-        result = exec_function(tasmotacmnd, value, idx)
+    tasmotacmnd = fielddef.data.command.tasmota if fielddef.data.command else None
+    if tasmotacmnd:
+        if isinstance(tasmotacmnd, list):
+            return [exec_function(cmnd, value, idx) for cmnd in tasmotacmnd]
+        return exec_function(tasmotacmnd, value, idx)
 
     return result

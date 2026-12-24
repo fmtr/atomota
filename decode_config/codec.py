@@ -6,9 +6,12 @@ from decode_config.errors import ExitCode
 from decode_config.fields import get_field
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import lineno, log
-from decode_config.models import ConfigInfo
+from decode_config.models import ConfigInfo, FieldDef
 from decode_config.settings import SETTINGS
 from decode_config.settings.legacy import SETTING_6_2_1
+
+# the version field is read before the matching template is known
+VERSION_FIELD = FieldDef.model_validate(SETTING_6_2_1['version'])
 def get_templatesizes():
     """
     Get all possible template sizes as list
@@ -37,30 +40,28 @@ def get_config_info(decode_cfg):
         template         dict template dict (from SETTINGS)
     """
     version = 0x0
-    size = setting = None
-    version = get_field(decode_cfg, Esp.ESP, 'version', SETTING_6_2_1['version'], raw=True, ignoregroup=True)
+    size = template = textpools = None
+    version = get_field(decode_cfg, Esp.ESP, 'version', VERSION_FIELD, raw=True, ignoregroup=True)
     template_version = version
 
-    # identify hardware (config_version)
+    # identify hardware (config_version) and the template matching the config version
     config_version = HARDWARE.config_versions.index(Esp.ESP82)  # default legacy
     for cfg in sorted(SETTINGS, key=lambda s: s.version, reverse=True):
-        if version >= cfg.version:
-            fielddef = cfg.settings.get('config_version', None)
-            if fielddef is not None:
-                config_version = get_field(decode_cfg, Esp.ESP, 'config_version', fielddef, raw=True, ignoregroup=True)
-                if config_version >= len(HARDWARE.config_versions):
-                    log(ExitCode.INVALID_DATA, f"Invalid data in config (config_version is {config_version}, valid range [0,{len(HARDWARE.config_versions) - 1}])", line=lineno())
-                    config_version = HARDWARE.config_versions.index(Esp.ESP82)
-            break
-    # search setting definition for hardware top-down
-    for cfg in sorted(SETTINGS, key=lambda s: s.version, reverse=True):
-        if version >= cfg.version:
-            template_version = cfg.version
-            size = cfg.size
-            setting = cfg.settings
-            break
+        if version < cfg.version:
+            continue
+        fielddef = cfg.fields.get('config_version', None)
+        if fielddef is not None:
+            config_version = get_field(decode_cfg, Esp.ESP, 'config_version', fielddef, raw=True, ignoregroup=True)
+            if config_version >= len(HARDWARE.config_versions):
+                log(ExitCode.INVALID_DATA, f"Invalid data in config (config_version is {config_version}, valid range [0,{len(HARDWARE.config_versions) - 1}])", line=lineno())
+                config_version = HARDWARE.config_versions.index(Esp.ESP82)
+        template_version = cfg.version
+        size = cfg.size
+        template = cfg.fields
+        textpools = cfg.textpools
+        break
 
-    if setting is None:
+    if template is None:
         log(ExitCode.UNSUPPORTED_VERSION, f"Tasmota configuration version v{get_versionstr(version)} not supported", line=lineno())
 
     return ConfigInfo(
@@ -68,7 +69,8 @@ def get_config_info(decode_cfg):
         version=version,
         template_version=template_version,
         template_size=size,
-        template=setting,
+        template=template,
+        textpools=textpools,
         )
 
 def get_versionstr(version):

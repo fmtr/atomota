@@ -173,8 +173,6 @@ based on this dictionary.
 
 """
 
-from decode_config.constants import SETTINGVAR
-from decode_config.fielddef import get_fielddef
 from decode_config.models import Template
 from decode_config.settings.legacy import SETTING_5_10_0, SETTING_5_11_0, SETTING_5_12_0, SETTING_5_13_1, SETTING_5_14_0, SETTING_6_0_0, SETTING_6_1_1, SETTING_6_2_1, SETTING_6_2_1_10, SETTING_6_2_1_14, SETTING_6_2_1_19, SETTING_6_2_1_2, SETTING_6_2_1_20, SETTING_6_2_1_3, SETTING_6_2_1_6, SETTING_6_3_0, SETTING_6_3_0_10, SETTING_6_3_0_11, SETTING_6_3_0_13, SETTING_6_3_0_14, SETTING_6_3_0_15, SETTING_6_3_0_16, SETTING_6_3_0_2, SETTING_6_3_0_4, SETTING_6_3_0_8, SETTING_6_4_0_2, SETTING_6_4_1_11, SETTING_6_4_1_13, SETTING_6_4_1_16, SETTING_6_4_1_17, SETTING_6_4_1_18, SETTING_6_4_1_4, SETTING_6_4_1_7, SETTING_6_4_1_8, SETTING_6_5_0_10, SETTING_6_5_0_11, SETTING_6_5_0_12, SETTING_6_5_0_15, SETTING_6_5_0_3, SETTING_6_5_0_6, SETTING_6_5_0_7, SETTING_6_5_0_9, SETTING_6_6_0_1, SETTING_6_6_0_10, SETTING_6_6_0_11, SETTING_6_6_0_12, SETTING_6_6_0_13, SETTING_6_6_0_14, SETTING_6_6_0_15, SETTING_6_6_0_18, SETTING_6_6_0_2, SETTING_6_6_0_20, SETTING_6_6_0_21, SETTING_6_6_0_3, SETTING_6_6_0_5, SETTING_6_6_0_6, SETTING_6_6_0_7, SETTING_6_6_0_8, SETTING_6_6_0_9
 from decode_config.settings.v10_v12 import SETTING_10_0_0_1, SETTING_10_0_0_3, SETTING_10_0_0_4, SETTING_10_1_0_3, SETTING_10_1_0_5, SETTING_10_1_0_6, SETTING_11_0_0_3, SETTING_11_0_0_4, SETTING_11_0_0_5, SETTING_11_0_0_6, SETTING_11_0_0_7, SETTING_11_1_0_1, SETTING_11_1_0_2, SETTING_11_1_0_3, SETTING_11_1_0_4, SETTING_12_0_1_2, SETTING_12_0_2_2, SETTING_12_0_2_4, SETTING_12_1_0_1, SETTING_12_1_1_1, SETTING_12_1_1_2, SETTING_12_1_1_3, SETTING_12_1_1_5, SETTING_12_1_1_6, SETTING_12_2_0_2, SETTING_12_2_0_4, SETTING_12_2_0_5, SETTING_12_2_0_6, SETTING_12_3_1_1, SETTING_12_3_1_5, SETTING_12_4_0_2, SETTING_12_4_0_5, SETTING_12_5_0_1, SETTING_12_5_0_3
@@ -387,19 +385,12 @@ TEMPLATE_DATA = [
             (0x050a0000, 0x670, SETTING_5_10_0),
            ]
 
-SETTINGS = [Template(version=version, size=size, settings=settings) for version, size, settings in TEMPLATE_DATA]
+SETTINGS = [Template(version=version, size=size, definition=definition) for version, size, definition in TEMPLATE_DATA]
+
 
 def check_setting_definition():
     """
-    Check complete setting definition history
-
-    @return: True if ok
+    Parse every shipped settings template, raising on a malformed definition
     """
-    for cfg in SETTINGS:
-        setting = cfg.settings
-        for key in setting:
-            if key != SETTINGVAR:
-                fielddef = setting[key]
-                get_fielddef(fielddef)
+    return all(template.fields for template in SETTINGS)
 
-    return True

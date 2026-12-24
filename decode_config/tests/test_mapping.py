@@ -3,10 +3,11 @@
 import pytest
 
 from decode_config import core, state
+from decode_config.tests.support import fielddef
 
-PLAIN_FIELD = (core.Esp.ESP, "<H", 0x100, (None, None, ("Control", None)))
-ESP32_FIELD = (core.Esp.ESP32, "<H", 0x100, (None, None, ("Control", None)))
-INTERNAL_FIELD = (core.Esp.ESP, "<H", 0x100, (None, None, ("Internal", None)))
+PLAIN_FIELD = fielddef(core.Esp.ESP, "<H", 0x100, (None, None, ("Control", None)))
+ESP32_FIELD = fielddef(core.Esp.ESP32, "<H", 0x100, (None, None, ("Control", None)))
+INTERNAL_FIELD = fielddef(core.Esp.ESP, "<H", 0x100, (None, None, ("Internal", None)))
 
 
 def test_get_field_reads_a_value_from_the_image(config):
@@ -31,7 +32,7 @@ def test_set_field_writes_a_value(config):
 
 def test_set_field_keeps_the_image_for_a_value_failing_the_validator(config, monkeypatch):
     monkeypatch.setattr(state, "EXIT_CODE", core.ExitCode.OK)
-    validated = (core.Esp.ESP, "<H", 0x100, (None, "0 <= $ <= 300", ("Control", None)))
+    validated = fielddef(core.Esp.ESP, "<H", 0x100, (None, "0 <= $ <= 300", ("Control", None)))
     written = core.set_field(bytearray(config["decode"]), 0, "value", validated, 500)
     assert bytes(written) == config["encode"]
     assert state.EXIT_CODE == core.ExitCode.RESTORE_DATA_ERROR
