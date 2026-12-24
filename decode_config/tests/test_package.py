@@ -10,6 +10,7 @@ from decode_config.api import decode
 from decode_config.backuprestore import backup, restore
 from decode_config.errors import ConfigError, ExitCode
 from decode_config.logs import LogType, log
+from decode_config.models import Config, ConfigInfo
 from decode_config.options import Options
 
 
@@ -24,6 +25,8 @@ def test_package_exports_the_api():
     assert decode_config.restore is restore
     assert decode_config.ConfigError is ConfigError
     assert decode_config.ExitCode is ExitCode
+    assert decode_config.Config is Config
+    assert decode_config.ConfigInfo is ConfigInfo
 
 
 def test_exit_code_is_int_enum():

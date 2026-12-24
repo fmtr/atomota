@@ -14,19 +14,20 @@ from decode_config.formats import FileType, get_filetype, get_jsonstr, make_file
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, log
 from decode_config.mapping import mapping2bin
+from decode_config.models import Config
 from decode_config.options import SourceKind
 from decode_config.transports.http import push_http
 from decode_config.transports.mqtt import push_mqtt
 
 
-def backup_dmp(backup_filename: str, config: dict[str, object]) -> None:
+def backup_dmp(backup_filename: str, config: Config) -> None:
     """Write the encrypted configuration data in Tasmota dmp format."""
 
     with open(backup_filename, "wb") as backupfp:
         backupfp.write(config["encode"])
 
 
-def backup_bin(backup_filename: str, config: dict[str, object]) -> None:
+def backup_bin(backup_filename: str, config: Config) -> None:
     """Write the decrypted configuration data as a binary file with a settings header."""
 
     with open(backup_filename, "wb") as backupfp:
@@ -37,7 +38,7 @@ def backup_bin(backup_filename: str, config: dict[str, object]) -> None:
         backupfp.write(struct.pack("<L", BINARYFILE_MAGIC))
 
 
-def backup_json(backup_filename: str, config: dict[str, object]) -> None:
+def backup_json(backup_filename: str, config: Config) -> None:
     """Write the grouped configuration mapping as a JSON file."""
 
     with open(backup_filename, "w", encoding=STR_CODING) as backupfp:
@@ -61,7 +62,7 @@ def settings_header(size: int) -> bytearray:
     return header
 
 
-def backup(backupfile: str, backupfileformat: str, config: dict[str, object]) -> None:
+def backup(backupfile: str, backupfileformat: str, config: Config) -> None:
     """Write the configuration data to a backup file."""
 
     # a possible extension in the filename overrules the given backup file format
@@ -86,18 +87,20 @@ def backup(backupfile: str, backupfileformat: str, config: dict[str, object]) ->
     log(msg=f"{dryrun}Backup successful to '{backup_filename}' ({fileformat} format)", type_=LogType.INFO)
 
 
-def restore(restorefile: str, backupfileformat: str, config: dict[str, object]) -> bool:
+def restore(restorefile: str, backupfileformat: str, config: Config) -> bool:
     """
+
     Restore the configuration data of a backup file to the source.
 
     False is returned when the source was left untouched because it already has the data.
+
     """
 
     restorefileformat = BACKUP_EXT.get(f".{backupfileformat.lower()}")
     restorefilename = make_filename(restorefile, restorefileformat, config["valuemapping"])
     filetype = get_filetype(restorefilename)
 
-    def load_restorefile() -> tuple[bytes, dict | None]:
+    def load_restorefile() -> tuple[bytes | bytearray, dict[str, object] | None]:
         """Read the restore file and convert it into encrypted binary Tasmota config data."""
 
         jsonconfig = None
@@ -153,7 +156,7 @@ def restore(restorefile: str, backupfileformat: str, config: dict[str, object]) 
 
         return new_encode_cfg, jsonconfig
 
-    def check_restore_compatibility(new_decode_cfg: bytes, jsonconfig: dict | None) -> None:
+    def check_restore_compatibility(new_decode_cfg: bytes | bytearray, jsonconfig: dict[str, object] | None) -> None:
         """Stop when the restore data does not fit the hardware or version of the source."""
 
         kind = state.OPTIONS.source_kind
@@ -187,7 +190,7 @@ def restore(restorefile: str, backupfileformat: str, config: dict[str, object]) 
                     f"v'{get_versionstr(version_device)}', restore file '{restorefilename}' v'{get_versionstr(version_new_data)}'",
                 )
 
-    def write_restore(new_encode_cfg: bytes) -> None:
+    def write_restore(new_encode_cfg: bytes | bytearray) -> None:
         """Write the restore data to the device or file of the source."""
 
         dryrun = SIMULATING if state.OPTIONS.dryrun else ""

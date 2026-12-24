@@ -103,7 +103,7 @@ An address without a scheme is treated as a file when it names an existing file,
 
 ## The configuration mapping
 
-`decode()` returns a dict with the data of the source.
+`decode()` returns a `Config` with the data of the source.
 
 | Key | Type | Contents |
 |:----|:-----|:---------|

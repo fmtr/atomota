@@ -13,7 +13,7 @@ from decode_config.fielddef import get_fieldlength
 from decode_config.fields import get_field, set_field
 from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, log
-from decode_config.models import FieldDef
+from decode_config.models import Config, FieldDef
 
 
 def load_tasmotaconfig(filename: str) -> bytes:
@@ -33,7 +33,7 @@ def load_tasmotaconfig(filename: str) -> bytes:
         return tasmotafile.read()
 
 
-def settingfile_fielddef(config: dict, filename: str) -> tuple[dict[str, FieldDef] | None, int]:
+def settingfile_fielddef(config: Config, filename: str) -> tuple[dict[str, FieldDef] | None, int]:
     """
 
     Member definitions and size of a setting file, (None, 0) when the used template does not define it.
@@ -52,7 +52,7 @@ def settingfile_fielddef(config: dict, filename: str) -> tuple[dict[str, FieldDe
     return members, size
 
 
-def settingfile_decode(config: dict, members: dict[str, FieldDef], raw: bytes) -> dict[str, object]:
+def settingfile_decode(config: Config, members: dict[str, FieldDef], raw: bytes | bytearray) -> dict[str, object]:
     """
 
     Values of a binary setting file, read with its member definitions.
@@ -68,7 +68,7 @@ def settingfile_decode(config: dict, members: dict[str, FieldDef], raw: bytes) -
     return values
 
 
-def drvfile2json(config: dict, filename: str, raw: bytes) -> dict[str, object] | str:
+def drvfile2json(config: Config, filename: str, raw: bytes | bytearray) -> dict[str, object] | str:
     """
 
     Decoded content of a setting file, or its base64 text when the template cannot decode it.
@@ -91,7 +91,7 @@ def drvfile2json(config: dict, filename: str, raw: bytes) -> dict[str, object] |
     return base64.b64encode(raw).decode(STR_CODING)
 
 
-def json2drvfile(config: dict, filename: str, data: dict[str, object], base: bytes | None) -> bytearray:
+def json2drvfile(config: Config, filename: str, data: dict[str, object], base: bytes | bytearray | None) -> bytearray:
     """
 
     Binary data of a setting file holding the given values, with its crc32 set.
@@ -121,7 +121,7 @@ def json2drvfile(config: dict, filename: str, data: dict[str, object], base: byt
     return new
 
 
-def json_driverfile(data: dict[str, object], base: bytes | None) -> bytearray:
+def json_driverfile(data: dict[str, object], base: bytes | bytearray | None) -> bytearray:
     """
 
     JSON text of the driver settings file, kept unchanged when the values already match.
@@ -162,7 +162,7 @@ def setting2files(obj: bytes | bytearray) -> dict[str, bytearray]:
         offset += ((size + 16) // 16) * 16 + 16
 
 
-def setting2mapping(obj: bytes | bytearray, config: dict) -> dict[str, object]:
+def setting2mapping(obj: bytes | bytearray, config: Config) -> dict[str, object]:
     """
 
     Setting files of the appended files block decoded to readable keys, unknown files base64 encoded.
@@ -172,7 +172,7 @@ def setting2mapping(obj: bytes | bytearray, config: dict) -> dict[str, object]:
     return {name: drvfile2json(config, name, raw) for name, raw in setting2files(obj).items()}
 
 
-def mapping2setting(obj: bytearray, new_files: dict[str, object], config: dict) -> bytearray:
+def mapping2setting(obj: bytearray, new_files: dict[str, object], config: Config) -> bytearray:
     """
 
     Decoded configuration data with the restored setting files merged into its appended files block.
@@ -197,7 +197,7 @@ def mapping2setting(obj: bytearray, new_files: dict[str, object], config: dict) 
     return new_decode + files2setting(files)
 
 
-def restored_file(config: dict, filename: str, data: object, base: bytearray | None) -> bytearray | None:
+def restored_file(config: Config, filename: str, data: object, base: bytearray | None) -> bytearray | None:
     """
 
     Binary data of one restored setting file, None when the JSON value cannot be read.

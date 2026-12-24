@@ -13,7 +13,7 @@ from decode_config.errors import ConfigError, ExitCode
 from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, log
 from decode_config.mapping import bin2mapping
-from decode_config.models import ConfigInfo
+from decode_config.models import Config, ConfigInfo
 from decode_config.options import Options, SourceKind
 from decode_config.settingfiles import load_tasmotaconfig
 from decode_config.settings import SETTINGS, check_setting_definition
@@ -38,7 +38,7 @@ def load(options: Options) -> bytes:
     return pull_mqtt()
 
 
-def decrypt_settings(config: dict[str, object]) -> None:
+def decrypt_settings(config: Config) -> None:
     """
 
     Split a possible settings file header from the encoded data and decrypt the settings.
@@ -85,7 +85,7 @@ def check_version(info: ConfigInfo, options: Options) -> None:
     raise ConfigError(ExitCode.UNSUPPORTED_VERSION, warning)
 
 
-def decode(options: Options) -> dict[str, object]:
+def decode(options: Options) -> Config:
     """
 
     Load, decrypt and map the Tasmota configuration given by the options.

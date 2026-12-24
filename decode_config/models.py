@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import cached_property
+from typing import TypedDict
 
 from corio import dm
 from pydantic import ConfigDict, Field, model_validator
@@ -248,6 +249,28 @@ class ConfigInfo(dm.Base):
 
         pool = self.textpools.get(HARDWARE.hstr(hardware), [])
         return pool.index(name) if name in pool else -1
+
+
+class Config(TypedDict):
+    """
+
+    The configuration data of one run, built up step by step by `decode()`.
+
+    `encode` is the image as it was read and still scrambled, `decode` the settings block with the
+    scrambling removed, and `header` the tar header of the appended setting files when there was one.
+    `info` records the device and the matched settings template, `valuemapping` holds every field
+    with its raw value and `groupmapping` the same data grouped by command. Both mappings carry a
+    `header` entry of their own with the size, checksums and timestamp of the block, and a
+    `settings` entry with the appended setting files.
+
+    """
+
+    encode: bytes
+    decode: bytearray
+    header: bytes | None
+    info: ConfigInfo
+    valuemapping: dict[str, object]
+    groupmapping: dict[str, object]
 
 
 class Template(dm.Base):

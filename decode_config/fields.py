@@ -33,7 +33,7 @@ def is_filtergroup(group: str | None) -> bool:
     groups = [groupname.title() for groupname in state.OPTIONS.filter]
     return group.title() in groups
 
-def get_fieldvalue(fieldname: str, fielddef: FieldDef, dobj: bytes, addr: int, idxoffset: int = 0) -> object:
+def get_fieldvalue(fieldname: str, fielddef: FieldDef, dobj: bytes | bytearray, addr: int, idxoffset: int = 0) -> object:
     """
 
     Value of a single field read from the settings data.
@@ -155,7 +155,7 @@ def set_fieldvalue(fielddef: FieldDef, dobj: bytearray, addr: int, value: object
 
     return dobj
 
-def get_field(dobj: bytes, config_version: int, fieldname: str | None, fielddef: FieldDef, raw: bool = False, addroffset: int = 0, ignoregroup: bool = False, converter: bool = True) -> object:
+def get_field(dobj: bytes | bytearray, config_version: int, fieldname: str | None, fielddef: FieldDef, raw: bool = False, addroffset: int = 0, ignoregroup: bool = False, converter: bool = True) -> object:
     """
 
     Value or value mapping of a field, filtered by group and converted unless reading raw values.
