@@ -1,10 +1,6 @@
 """Behaviour tests for the settings image to mapping conversions."""
 
-import pytest
-
-from decode_config import state
 from decode_config.codec import get_config_info, get_settingcrc, get_settingcrc32
-from decode_config.errors import ExitCode
 from decode_config.fields import get_field, set_field
 from decode_config.hardware import Esp
 from decode_config.mapping import bin2mapping, mapping2bin, mapping2cmnd
@@ -35,12 +31,10 @@ def test_set_field_writes_a_value(config):
     assert get_field(written, 0, "value", PLAIN_FIELD) == 0x1234
 
 
-def test_set_field_keeps_the_image_for_a_value_failing_the_validator(config, monkeypatch):
-    monkeypatch.setattr(state, "EXIT_CODE", ExitCode.OK)
+def test_set_field_keeps_the_image_for_a_value_failing_the_validator(config):
     validated = fielddef(Esp.ESP, "<H", 0x100, (None, "0 <= $ <= 300", ("Control", None)))
     written = set_field(bytearray(config["decode"]), 0, "value", validated, 500)
     assert bytes(written) == config["encode"]
-    assert state.EXIT_CODE == ExitCode.RESTORE_DATA_ERROR
 
 
 def test_bin2mapping_describes_the_image_in_a_header(config):
@@ -67,20 +61,16 @@ def test_bin2mapping_keeps_the_image_unchanged_when_nothing_changes(config):
     assert bytes(written) == config["encode"]
 
 
-def test_mapping2bin_ignores_the_header(config, monkeypatch):
-    monkeypatch.setattr(state, "EXIT_CODE", ExitCode.OK)
+def test_mapping2bin_ignores_the_header(config):
     written = mapping2bin(config, {"header": {"data": {"size": 1}}})
     assert bytes(written) == config["encode"]
-    assert state.EXIT_CODE == ExitCode.OK
 
 
-def test_mapping2bin_skips_a_name_that_the_template_does_not_know(config, monkeypatch):
-    monkeypatch.setattr(state, "EXIT_CODE", ExitCode.OK)
+def test_mapping2bin_skips_a_name_that_the_template_does_not_know(config):
     mapping = bin2mapping(config, raw=False)
     mapping["no_such_setting"] = 5
     written = mapping2bin(config, mapping)
     assert bytes(written) == config["encode"]
-    assert state.EXIT_CODE == ExitCode.RESTORE_DATA_ERROR
 
 
 def test_mapping2bin_writes_changed_values(config):
@@ -122,8 +112,6 @@ def test_mapping2cmnd_groups_the_commands(config):
     }
 
 
-def test_mapping2cmnd_skips_a_name_that_the_template_does_not_know(config, monkeypatch):
-    monkeypatch.setattr(state, "EXIT_CODE", ExitCode.OK)
+def test_mapping2cmnd_skips_a_name_that_the_template_does_not_know(config):
     cmnds = mapping2cmnd({"info": config["info"], "groupmapping": {"no_such_setting": 5}})
     assert cmnds == {}
-    assert state.EXIT_CODE == ExitCode.RESTORE_DATA_ERROR

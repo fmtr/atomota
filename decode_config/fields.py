@@ -7,10 +7,9 @@ import struct
 from decode_config import state
 from decode_config.constants import INTERNAL, SETTINGVAR, STR_CODING, VIRTUAL
 from decode_config.converters import cmnd_converter, read_converter, write_converter
-from decode_config.errors import ExitCode
 from decode_config.fielddef import bitsread, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_subfielddef, validate_value
 from decode_config.hardware import HARDWARE
-from decode_config.logs import LogType, lineno, log
+from decode_config.logs import LogType, log
 from decode_config.unishox import Unishox
 def is_filtergroup(group):
     """
@@ -162,19 +161,13 @@ def set_fieldvalue(fielddef, dobj, addr, value):
             try:
                 struct.pack_into(singletype, dobj, addr, val)
             except struct.error as err:
-                log(ExitCode.RESTORE_DATA_ERROR,
-                      f"Single type {err} [fielddef={fielddef}, addr=0x{addr:04x}, value={val}] - skipped!",
-                      type_=LogType.WARNING,
-                      line=lineno())
+                log(msg=f"Single type {err} [fielddef={fielddef}, addr=0x{addr:04x}, value={val}] - skipped!", type_=LogType.WARNING)
             value >>= bitsize
     else:
         try:
             struct.pack_into(format_, dobj, addr, value)
         except struct.error as err:
-            log(ExitCode.RESTORE_DATA_ERROR,
-                  f"String type {err} [fielddef={fielddef}, addr=0x{addr:04x}, value={value} - skipped!",
-                  type_=LogType.WARNING,
-                  line=lineno())
+            log(msg=f"String type {err} [fielddef={fielddef}, addr=0x{addr:04x}, value={value} - skipped!", type_=LogType.WARNING)
 
     return dobj
 
@@ -326,7 +319,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
         offset = 0
         try:
             if len(restoremapping) > arraydef[0]:
-                log(ExitCode.RESTORE_DATA_ERROR, f"file '{filename}' array '{fieldname}[{len(restoremapping)}]' exceeds max number of elements [{arraydef[0]}]", type_=LogType.WARNING, line=lineno())
+                log(msg=f"file '{filename}' array '{fieldname}[{len(restoremapping)}]' exceeds max number of elements [{arraydef[0]}]", type_=LogType.WARNING)
             for i in range(0, arraydef[0]):
                 subfielddef = get_subfielddef(fielddef)
                 length = get_fieldlength(subfielddef)
@@ -340,7 +333,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                         dobj = set_field(dobj, config_version, fieldname, subfielddef, subrestore, addroffset=addroffset+offset, filename=filename)
                 offset += length
         except (TypeError, IndexError, KeyError, ValueError, struct.error):
-            log(ExitCode.RESTORE_DATA_ERROR, f"file '{filename}' array '{fieldname}' couldn't restore, format has changed! Restore value contains {type(restoremapping)} but an array of size [{arraydef[0]}] is expected", type_=LogType.WARNING, line=lineno())
+            log(msg=f"file '{filename}' array '{fieldname}' couldn't restore, format has changed! Restore value contains {type(restoremapping)} but an array of size [{arraydef[0]}] is expected", type_=LogType.WARNING)
 
     # <format> contains a dict
     elif isinstance(format_, dict):
@@ -367,7 +360,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
             try:
                 value = write_converter(restoremapping.encode(STR_CODING)[0], fielddef)
             except (AttributeError, IndexError, ValueError) as err:    # no str, empty str, not encodable
-                log(ExitCode.INTERNAL_ERROR, f'{err}', line=lineno())
+                err_text = str(err)
                 valid = False
 
         # bool
@@ -375,7 +368,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
             try:
                 value = write_converter(bool(restoremapping), fielddef)
             except (TypeError, ValueError) as err:
-                log(ExitCode.INTERNAL_ERROR, f'{err}', line=lineno())
+                err_text = str(err)
                 valid = False
 
         # integer
@@ -513,7 +506,7 @@ def set_field(dobj, config_version, fieldname, fielddef, restoremapping, addroff
                         log(msg=f"Value for '{fieldname}' changed from {prevvalue} to {curvalue}", type_=LogType.INFO)
         else:
             sformat = "file '{sfile}' - {{'{sname}': {svalue}}} ({serror})"+errformat
-            log(ExitCode.RESTORE_DATA_ERROR, sformat.format(sfile=filename, sname=fieldname, serror=err_text, svalue=_value, smin=min_, smax=max_), type_=LogType.WARNING)
+            log(msg=sformat.format(sfile=filename, sname=fieldname, serror=err_text, svalue=_value, smin=min_, smax=max_), type_=LogType.WARNING)
 
     return dobj
 
@@ -581,7 +574,7 @@ def set_cmnd(cmnds, config_version, fieldname, fielddef, valuemapping, mappedval
         idx.append(0)
         offset = 0
         if len(mappedvalue) > arraydef[0]:
-            log(ExitCode.RESTORE_DATA_ERROR, f"array '{fieldname}[{len(mappedvalue)}]' exceeds max number of elements [{arraydef[0]}]", type_=LogType.WARNING, line=lineno())
+            log(msg=f"array '{fieldname}[{len(mappedvalue)}]' exceeds max number of elements [{arraydef[0]}]", type_=LogType.WARNING)
         for i in range(0, arraydef[0]):
             subfielddef = get_subfielddef(fielddef)
             length = get_fieldlength(subfielddef)
@@ -627,5 +620,5 @@ def uncompress_string(value):
     try:
         return str(uncompressed_data, STR_CODING).split('\x00')[0]
     except UnicodeDecodeError as err:
-        log(ExitCode.INVALID_DATA, f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING, line=lineno())
+        log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
         return str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]

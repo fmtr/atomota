@@ -2,10 +2,9 @@
 
 import struct
 from decode_config.constants import CONFIG_FILE_XOR, STR_CODING, TASM_FILE_SETTINGS
-from decode_config.errors import ExitCode
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.fields import get_field
 from decode_config.hardware import HARDWARE, Esp
-from decode_config.logs import lineno, log
 from decode_config.models import ConfigInfo, FieldDef
 from decode_config.settings import SETTINGS
 from decode_config.settings.legacy import SETTING_6_2_1
@@ -53,8 +52,7 @@ def get_config_info(decode_cfg):
         if fielddef is not None:
             config_version = get_field(decode_cfg, Esp.ESP, 'config_version', fielddef, raw=True, ignoregroup=True)
             if config_version >= len(HARDWARE.config_versions):
-                log(ExitCode.INVALID_DATA, f"Invalid data in config (config_version is {config_version}, valid range [0,{len(HARDWARE.config_versions) - 1}])", line=lineno())
-                config_version = HARDWARE.config_versions.index(Esp.ESP82)
+                raise ConfigError(ExitCode.INVALID_DATA, f"Invalid data in config (config_version is {config_version}, valid range [0,{len(HARDWARE.config_versions) - 1}])")
         template_version = cfg.version
         size = cfg.size
         template = cfg.fields
@@ -62,7 +60,7 @@ def get_config_info(decode_cfg):
         break
 
     if template is None:
-        log(ExitCode.UNSUPPORTED_VERSION, f"Tasmota configuration version v{get_versionstr(version)} not supported", line=lineno())
+        raise ConfigError(ExitCode.UNSUPPORTED_VERSION, f"Tasmota configuration version v{get_versionstr(version)} not supported")
 
     return ConfigInfo(
         hardware=config_version,

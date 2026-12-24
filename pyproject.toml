@@ -46,7 +46,7 @@ env_list = ["prod"]
 
 [tool.tox.env.dev]
 description = "Run decode_config tests."
-deps = ["-e ../corio[dm,test]", "paho-mqtt", "requests"]
+deps = ["-e ../corio[dm,test]", "paho-mqtt~=2.2", "requests"]
 commands = [["python", "-m", "pytest", "-q", {replace = "posargs", default = ["decode_config/tests"], extend = true}]]
 install_command = ["uv", "pip", "install", "--refresh-package", "corio", "{opts}", "{packages}"]
 skip_install = true
@@ -67,7 +67,7 @@ license-files = ["LICENSE"]
 keywords = ["tasmota", "configuration", "backup", "restore", "iot", "api"]
 classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developers", "Operating System :: OS Independent", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Programming Language :: Python :: 3.14", "Topic :: System :: Systems Administration", "Topic :: Utilities"]
 requires-python = ">=3.12,<3.15"
-dependencies = ["corio[dm]~=2.22.4", "requests", "paho-mqtt"]
+dependencies = ["corio[dm]~=2.22.4", "requests", "paho-mqtt~=2.2"]
 
 [project.optional-dependencies]
 test = ["corio[test]~=2.22.4"]

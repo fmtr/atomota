@@ -5,10 +5,9 @@ import sys
 
 from decode_config import state
 from decode_config.constants import HIDDEN_PASSWORD, STR_CODING, UNISHOX_ERRORS
-from decode_config.errors import ExitCode
 from decode_config.fielddef import exec_function, get_fieldlength, get_subfielddef
 from decode_config.helpers import passwordread, passwordwrite
-from decode_config.logs import LogType, lineno, log
+from decode_config.logs import LogType, log
 from decode_config.unishox import Unishox
 def scriptread(value):
     """
@@ -26,7 +25,7 @@ def scriptread(value):
             try:
                 uncompressed_str = str(uncompressed_data, STR_CODING).split('\x00')[0]
             except UnicodeDecodeError as err:
-                log(ExitCode.INVALID_DATA, f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING, line=lineno())
+                log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
                 uncompressed_str = str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
             return uncompressed_str
         return value
@@ -81,7 +80,7 @@ def rulesread(value):
             try:
                 uncompressed_str = str(uncompressed_data, STR_CODING).split('\x00')[0]
             except UnicodeDecodeError as err:
-                log(ExitCode.INVALID_DATA, f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING, line=lineno())
+                log(msg=f"Compressed string - {err}:\n                   {err.args[1]}", type_=LogType.WARNING)
                 uncompressed_str = str(uncompressed_data, STR_CODING, 'backslashreplace').split('\x00')[0]
             return uncompressed_str
 

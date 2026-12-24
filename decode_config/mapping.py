@@ -1,16 +1,15 @@
 """Conversion between binary configuration and value mappings."""
 
 from datetime import datetime, timezone
-import os.path
 import platform
 import struct
 import time
 from decode_config.codec import config_has_settings_header, get_settingcrc, get_settingcrc32, get_versionstr
-from decode_config.constants import METADATA, VIRTUAL
-from decode_config.errors import ExitCode
+from decode_config.constants import VIRTUAL, VERSION
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.fields import get_field, is_filtergroup, set_cmnd, set_field
 from decode_config.hardware import HARDWARE, Esp
-from decode_config.logs import LogType, lineno, log
+from decode_config.logs import LogType, log
 from decode_config.models import FieldAddress, FieldCommand, FieldData, FieldDef, Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
 from decode_config.settingfiles import mapping2setting, setting2mapping
 from decode_config import state
@@ -37,10 +36,9 @@ def bin2mapping(config, raw=False):
         # read size should be same as definied in setting
         if cfg_size > config['info'].template_size:
             # may be processed
-            log(ExitCode.DATA_SIZE_MISMATCH, f"Number of bytes read does not match - read {cfg_size}, expected {config['info'].template_size} byte", type_=LogType.WARNING, line=lineno())
+            log(msg=f"Number of bytes read does not match - read {cfg_size}, expected {config['info'].template_size} byte", type_=LogType.WARNING)
         elif cfg_size < config['info'].template_size:
-            # less number of bytes can not be processed
-            log(ExitCode.DATA_SIZE_MISMATCH, f"Number of bytes read to small to process - read {cfg_size}, expected {config['info'].template_size} byte", line=lineno())
+            raise ConfigError(ExitCode.DATA_SIZE_MISMATCH, f"Number of bytes read to small to process - read {cfg_size}, expected {config['info'].template_size} byte")
 
     # get/calc crc
     cfg_crc_fielddef = config['info'].template.get('cfg_crc', None)
@@ -65,10 +63,10 @@ def bin2mapping(config, raw=False):
 
     if cfg_crc32_fielddef is not None:
         if cfg_crc32 != get_settingcrc32(config['decode'][:config['info'].template_size]):
-            log(ExitCode.DATA_CRC_ERROR, f"Data CRC32 error, read 0x{cfg_crc32:8x} should be 0x{get_settingcrc32(config['decode'][:config['info'].template_size]):8x}", type_=LogType.WARNING, line=lineno())
+            log(msg=f"Data CRC32 error, read 0x{cfg_crc32:8x} should be 0x{get_settingcrc32(config['decode'][:config['info'].template_size]):8x}", type_=LogType.WARNING)
     elif cfg_crc_fielddef is not None:
         if cfg_crc != get_settingcrc(config['decode'][:config['info'].template_size]):
-            log(ExitCode.DATA_CRC_ERROR, f"Data CRC error, read 0x{cfg_crc:4x} should be 0x{get_settingcrc(config['decode'][:config['info'].template_size]):4x}", type_=LogType.WARNING, line=lineno())
+            log(msg=f"Data CRC error, read 0x{cfg_crc:4x} should be 0x{get_settingcrc(config['decode'][:config['info'].template_size]):4x}", type_=LogType.WARNING)
 
     # get valuemapping
     root = FieldDef(
@@ -107,7 +105,7 @@ def bin2mapping(config, raw=False):
         platform=platform.platform(),
         system=f'{platform.system()} {platform.machine()} {platform.release()} {platform.version()}',
         python=platform.python_version(),
-        script=f"{os.path.basename(__file__)} v{METADATA['VERSION_BUILD']}",
+        script=f"decode-config v{VERSION}",
     )
     header = Header(timestamp=datetime.fromtimestamp(cfg_timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), data=data, template=template, env=env)
 
@@ -150,44 +148,38 @@ def mapping2bin(config, jsonconfig, filename=""):
     # add data
     _buffer.extend(config['decode'])
 
-    if config['info'].template is not None:
-        # iterate through restore data mapping
-        for name, data in jsonconfig.items():
-            if 'settings' == name:
-                # merge existing driver config with the given from map
-                _buffer = mapping2setting(_buffer, data, config)
-            else:
-                # key must exist in both dict
-                setting_fielddef = config['info'].template.get(name, None)
-                if setting_fielddef is not None:
-                    # skip unchanged values: several keys may map to the same bytes (e.g. keeloq_* and marbella_*/wizmote_comm_id,
-                    # which are a union in Tasmota), an unchanged key must not overwrite the change of another key
-                    try:
-                        unchanged = get_field(config['decode'], config['info'].hardware, name, setting_fielddef) == data
-                    except (KeyError, IndexError, TypeError, ValueError, struct.error):
-                        unchanged = False
-                    if unchanged:
-                        continue
-                    set_field(_buffer, config['info'].hardware, name, setting_fielddef, data, addroffset=0, filename=filename)
-                else:
-                    if name != 'header':
-                        log(ExitCode.RESTORE_DATA_ERROR, f"Restore file '{filename}' contains obsolete name '{name}', skipped", type_=LogType.WARNING)
-
-        # CRC32 calc takes precedence over CRC
-        cfg_crc32_setting = config['info'].template.get('cfg_crc32', None)
-        if cfg_crc32_setting is not None:
-            crc32 = get_settingcrc32(_buffer[:config['info'].template_size])
-            struct.pack_into(cfg_crc32_setting.format, _buffer, cfg_crc32_setting.address.base, crc32)
+    # iterate through restore data mapping
+    for name, data in jsonconfig.items():
+        if 'settings' == name:
+            # merge existing driver config with the given from map
+            _buffer = mapping2setting(_buffer, data, config)
         else:
-            cfg_crc_setting = config['info'].template.get('cfg_crc', None)
-            if cfg_crc_setting is not None:
-                crc = get_settingcrc(_buffer[:config['info'].template_size])
-                struct.pack_into(cfg_crc_setting.format, _buffer, cfg_crc_setting.address.base, crc)
-        return _buffer
+            # key must exist in both dict
+            setting_fielddef = config['info'].template.get(name, None)
+            if setting_fielddef is not None:
+                # skip unchanged values: several keys may map to the same bytes (e.g. keeloq_* and marbella_*/wizmote_comm_id,
+                # which are a union in Tasmota), an unchanged key must not overwrite the change of another key
+                try:
+                    unchanged = get_field(config['decode'], config['info'].hardware, name, setting_fielddef) == data
+                except (KeyError, IndexError, TypeError, ValueError, struct.error):
+                    unchanged = False
+                if unchanged:
+                    continue
+                set_field(_buffer, config['info'].hardware, name, setting_fielddef, data, addroffset=0, filename=filename)
+            elif name != 'header':
+                log(msg=f"Restore file '{filename}' contains obsolete name '{name}', skipped", type_=LogType.WARNING)
 
-    log(ExitCode.UNSUPPORTED_VERSION, f"File '{filename}', Tasmota configuration version v{get_versionstr(config['info'].version)} not supported", type_=LogType.WARNING)
-
-    return None
+    # CRC32 calc takes precedence over CRC
+    cfg_crc32_setting = config['info'].template.get('cfg_crc32', None)
+    if cfg_crc32_setting is not None:
+        crc32 = get_settingcrc32(_buffer[:config['info'].template_size])
+        struct.pack_into(cfg_crc32_setting.format, _buffer, cfg_crc32_setting.address.base, crc32)
+    else:
+        cfg_crc_setting = config['info'].template.get('cfg_crc', None)
+        if cfg_crc_setting is not None:
+            crc = get_settingcrc(_buffer[:config['info'].template_size])
+            struct.pack_into(cfg_crc_setting.format, _buffer, cfg_crc_setting.address.base, crc)
+    return _buffer
 
 def mapping2cmnd(config):
     """
@@ -211,7 +203,7 @@ def mapping2cmnd(config):
             cmnds = set_cmnd(cmnds, config['info'].hardware, name, setting_fielddef, config['groupmapping'], mapping, addroffset=0)
         else:
             if name != 'header' and name != 'settings':
-                log(ExitCode.RESTORE_DATA_ERROR, f"Restore file contains obsolete name '{name}', skipped", type_=LogType.WARNING)
+                log(msg=f"Restore file contains obsolete name '{name}', skipped", type_=LogType.WARNING)
     # cleanup duplicates
     for key in list(cmnds):
         cmnds[key] = list(dict.fromkeys(cmnds[key]))

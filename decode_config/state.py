@@ -1,11 +1,9 @@
 """Mutable program state shared by the modules."""
 
-from decode_config.errors import ExitCode
 from decode_config.options import Options
 
 # options of the current run, replaced by the Options instance given to decode()
 OPTIONS = Options()
-EXIT_CODE = ExitCode.OK
 
 # CONFIG map
 # 'encode'          binary - raw (XOR encoded) configuration data incl. possible file tar header and files

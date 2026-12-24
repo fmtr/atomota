@@ -1,44 +1,18 @@
 """Static metadata and Tasmota constants."""
 
 import builtins
-import hashlib
-import os.path
 import socket
 import struct
-import sys
 import textwrap
 import time
-MQTT_MODULE = True
-SSL_MODULE = True
 
-METADATA = {
-    'VERSION': '16.1.0.1',
-    'DESCRIPTION': 'Backup/restore and decode configuration tool for Tasmota',
-    'CLASSIFIER': 'Development Status :: 4 - Beta',
-    'URL': 'https://github.com/tasmota/decode-config',
-    'AUTHOR': 'Norbert Richter',
-    'AUTHOR_EMAIL': 'pypi.org@ricno.de',
-}
+from corio.path.path import PackagePaths
 
-# ======================================================================
-# globals
-# ======================================================================
-METADATA['BUILD'] = ''
-METADATA['VERSION_BUILD'] = METADATA['VERSION']
-try:
-    SHA256 = hashlib.sha256()
-    FNAME = sys.argv[0]
-    if not os.path.isfile(FNAME):
-        FNAME += '.exe'
-    with open(FNAME, "rb") as fp:
-        for block in iter(lambda: fp.read(4096), b''):
-            SHA256.update(block)
-        METADATA['BUILD'] = SHA256.hexdigest()[:7]
-        METADATA['VERSION_BUILD'] = METADATA['VERSION'] + ' [' + METADATA['BUILD'] + ']'
-except OSError:
-    pass
+PACKAGE = PackagePaths()
 
-PROG = f"{os.path.basename(sys.argv[0])} v{METADATA['VERSION_BUILD']} by {METADATA['AUTHOR']} {METADATA['AUTHOR_EMAIL']}"
+VERSION = PACKAGE.metadata.version
+DESCRIPTION = PACKAGE.metadata.description
+AUTHOR = PACKAGE.metadata.org_friendly
 
 # Tasmota constant
 CONFIG_FILE_XOR = 0x5A
