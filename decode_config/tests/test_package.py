@@ -47,8 +47,14 @@ def test_exit_codes_are_unique():
 
 
 @pytest.mark.parametrize("code", list(ExitCode))
-def test_every_exit_code_has_a_message(code):
-    assert code.message
+def test_every_exit_code_has_a_description(code):
+    assert code.description
+
+
+def test_exit_code_keeps_a_plain_number_value():
+    assert ExitCode.ARGUMENT_ERROR.value == 2
+    assert ExitCode(23) is ExitCode.MQTT_CONNECTION_ERROR
+    assert f"#{ExitCode.FILE_NOT_FOUND:d}" == "#3"
 
 
 @pytest.mark.parametrize("log_type", ["INFO", "WARNING"])
