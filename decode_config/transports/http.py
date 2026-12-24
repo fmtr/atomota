@@ -34,7 +34,11 @@ def get_tasmotaconfig(
     password: str | None = None,
     contenttype: str | None = None,
 ) -> bytes:
-    """Send a command to the Tasmota web server and return the response body."""
+    """
+
+    Send a command to the Tasmota web server and return the response body.
+
+    """
 
     url = make_url(host, port, cmnd)
     referer = make_url(host, port)
@@ -63,7 +67,11 @@ def get_tasmotaconfig(
 
 
 def get_tasmotahostname(host: str, port: int, username: str | None = "admin", password: str | None = None) -> str | None:
-    """Ask a Tasmota device for its real hostname."""
+    """
+
+    Ask a Tasmota device for its real hostname.
+
+    """
 
     loginstr = ""
     if password is not None:
@@ -90,7 +98,11 @@ def get_tasmotahostname(host: str, port: int, username: str | None = "admin", pa
 
 
 def pull_http() -> bytes:
-    """Download the encrypted configuration data from a Tasmota device by http."""
+    """
+
+    Download the encrypted configuration data from a Tasmota device by http.
+
+    """
 
     _, http_host, http_port, http_username, http_password = get_http_parts()
     log(msg=f"Load data by http from device '{http_host}'", type_=LogType.INFO)
@@ -99,7 +111,11 @@ def pull_http() -> bytes:
 
 
 def push_http(encode_cfg: bytes) -> None:
-    """Upload encrypted configuration data to a Tasmota device by http."""
+    """
+
+    Upload encrypted configuration data to a Tasmota device by http.
+
+    """
 
     _, http_host, http_port, http_username, http_password = get_http_parts()
 
@@ -140,7 +156,11 @@ def push_http(encode_cfg: bytes) -> None:
 
 
 def find_word(body: str, words: tuple[str, ...]) -> int:
-    """Position of the first word occurring in `body`, or -1 when none of them occurs."""
+    """
+
+    Position of the first word occurring in `body`, or -1 when none of them occurs.
+
+    """
 
     for word in words:
         position = body.find(word)
@@ -151,7 +171,11 @@ def find_word(body: str, words: tuple[str, ...]) -> int:
 
 
 def upload_error_reason(body: str) -> str:
-    """Extract the reason a Tasmota device gave for a failed upload."""
+    """
+
+    Extract the reason a Tasmota device gave for a failed upload.
+
+    """
 
     errmatch = re.search(r"<font\s*color='[#0-9a-fA-F]+'>(\S*)</font></b><br><br>(.*)<br>", body)
     if errmatch is None:

@@ -14,22 +14,16 @@ SIZE_16_1_0_1 = 0x1000
 
 
 @pytest.fixture
-def args(monkeypatch):
-    """Options with the settings read by the mapping functions."""
-    options = Options(
-        debug=False,
-        extension=True,
-        filter=None,
-        jsonhidepw=False,
-        jsonindent=-1,
-        verbose=False,
-    )
+def options(monkeypatch):
+    """Options used by the mapping and name functions."""
+
+    options = Options()
     monkeypatch.setattr(state, "OPTIONS", options)
     return options
 
 
 @pytest.fixture
-def make_config(args, monkeypatch):
+def make_config(options, monkeypatch):
     """Factory for a config dict holding a synthetic Tasmota settings image."""
 
     def make(version=VERSION_16_1_0_1, size=SIZE_16_1_0_1, hardware_index=0):

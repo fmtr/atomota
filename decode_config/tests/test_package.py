@@ -22,6 +22,8 @@ def test_package_exports_the_api():
     assert decode_config.decode is decode
     assert decode_config.backup is backup
     assert decode_config.restore is restore
+    assert decode_config.ConfigError is ConfigError
+    assert decode_config.ExitCode is ExitCode
 
 
 def test_exit_code_is_int_enum():

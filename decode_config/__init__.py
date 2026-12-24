@@ -19,4 +19,7 @@
 
 from decode_config.api import decode
 from decode_config.backuprestore import backup, restore
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.options import Options
+
+__all__ = ["ConfigError", "ExitCode", "Options", "backup", "decode", "restore"]

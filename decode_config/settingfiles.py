@@ -4,6 +4,8 @@ import base64
 import json
 import os.path
 import struct
+
+from decode_config import state
 from decode_config.codec import get_cfgcrc32
 from decode_config.constants import STR_CODING, TASM_FILE_JSON_DRIVER
 from decode_config.errors import ConfigError, ExitCode
@@ -11,56 +13,68 @@ from decode_config.fielddef import get_fieldlength
 from decode_config.fields import get_field, set_field
 from decode_config.hardware import HARDWARE
 from decode_config.logs import LogType, log
-from decode_config import state
-def load_tasmotaconfig(filename):
-    """
-    Load config from Tasmota file
+from decode_config.models import FieldDef
 
-    @param filename:
-        filename to load
 
-    @return:
-        binary config data (encrypted) or None on error
+def load_tasmotaconfig(filename: str) -> bytes:
     """
-    # read config from a file
-    if not os.path.isfile(filename):    # check file exists
+
+    Raw, still encoded content of a Tasmota configuration file.
+
+    """
+
+    if not os.path.isfile(filename):
         raise ConfigError(ExitCode.FILE_NOT_FOUND, f"File '{filename}' not found")
 
     if state.OPTIONS.verbose:
         log(msg=f"Load data from file '{filename}'", type_=LogType.INFO)
+
     with open(filename, "rb") as tasmotafile:
         return tasmotafile.read()
 
-def settingfile_fielddef(config, filename):
+
+def settingfile_fielddef(config: dict, filename: str) -> tuple[dict[str, FieldDef] | None, int]:
     """
-    Members definition of a setting file and its size, (None, 0) when the file is not defined for the used config
+
+    Member definitions and size of a setting file, (None, 0) when the used template does not define it.
+
     """
+
     fielddef = config['info'].template.get(filename)
     if fielddef is None or not isinstance(fielddef.format, dict):
         return None, 0
+
     if not HARDWARE.match(fielddef.hardware, config['info'].hardware):
         return None, 0
-    size = max((member.address.base + get_fieldlength(member) for member in fielddef.format.values()), default=0)
-    return fielddef.format, size
 
-def settingfile_decode(config, members, raw):
+    members = fielddef.format
+    size = max((member.address.base + get_fieldlength(member) for member in members.values()), default=0)
+    return members, size
+
+
+def settingfile_decode(config: dict, members: dict[str, FieldDef], raw: bytes) -> dict[str, object]:
     """
-    Decode binary setting file data using the members definition
+
+    Values of a binary setting file, read with its member definitions.
+
     """
-    result = {}
+
+    values = {}
     for name, member in members.items():
         value = get_field(raw, config['info'].hardware, name, member, ignoregroup=True)
         if value is not None:
-            result[name] = value
-    return result
+            values[name] = value
 
-def drvfile2json(config, filename, raw):
-    """
-    Decode a setting file to JSON compatible data
+    return values
 
-    @return:
-        decoded data (dict) or the base64 encoded raw data if the file can not be decoded
+
+def drvfile2json(config: dict, filename: str, raw: bytes) -> dict[str, object] | str:
     """
+
+    Decoded content of a setting file, or its base64 text when the template cannot decode it.
+
+    """
+
     try:
         if TASM_FILE_JSON_DRIVER == filename:
             obj = json.loads(bytes(raw).decode(STR_CODING))
@@ -68,156 +82,185 @@ def drvfile2json(config, filename, raw):
                 return obj
         else:
             members, size = settingfile_fielddef(config, filename)
-            if members is not None and size <= len(raw) <= size + 3:      # up to 3 bytes alignment padding
+            # up to 3 bytes of alignment padding are accepted
+            if members is not None and size <= len(raw) <= size + 3:
                 return settingfile_decode(config, members, raw)
     except (ValueError, TypeError, struct.error, IndexError):
         pass
+
     return base64.b64encode(raw).decode(STR_CODING)
 
-def json2drvfile(config, filename, data, base):
-    """
-    Encode JSON data into a setting file
 
-    @param base: existing binary file data or None
-    @return:
-        binary file data (with new crc32)
+def json2drvfile(config: dict, filename: str, data: dict[str, object], base: bytes | None) -> bytearray:
     """
+
+    Binary data of a setting file holding the given values, with its crc32 set.
+
+    """
+
     if TASM_FILE_JSON_DRIVER == filename:
-        try:
-            if base is not None and json.loads(bytes(base).decode(STR_CODING)) == data:
-                return bytearray(base)      # nothing changed: keep file as is
-        except ValueError:
-            pass
-        return bytearray(json.dumps(data, separators=(',', ':')).encode(STR_CODING))
+        return json_driverfile(data, base)
+
     members, size = settingfile_fielddef(config, filename)
     if members is None:
         raise ValueError("file structure unknown for this Tasmota version")
+
     if base is None or not size <= len(base) <= size + 3:
         base = bytearray((size + 3) // 4 * 4)
+
     new = bytearray(base)
     current = settingfile_decode(config, members, base)
     for name, member in members.items():
         if name in data and data[name] != current.get(name):
             set_field(new, config['info'].hardware, name, member, data[name], filename=filename)
+
     if new[4:] == base[4:]:
-        return bytearray(base)      # nothing changed: keep file as is (incl. crc32)
+        return bytearray(base)
+
     struct.pack_into('<L', new, 0, get_cfgcrc32(new[4:]))
     return new
 
-def setting2files(obj):
-    """
-    Splits binary setting files data into a dict of the single files
 
-    @param obj:
-        binary decoded setting file data
-
-    @return:
-        dict of filename: binary file data
+def json_driverfile(data: dict[str, object], base: bytes | None) -> bytearray:
     """
+
+    JSON text of the driver settings file, kept unchanged when the values already match.
+
+    """
+
+    try:
+        if base is not None and json.loads(bytes(base).decode(STR_CODING)) == data:
+            return bytearray(base)
+    except ValueError:
+        pass
+
+    return bytearray(json.dumps(data, separators=(',', ':')).encode(STR_CODING))
+
+
+def setting2files(obj: bytes | bytearray) -> dict[str, bytearray]:
+    """
+
+    Setting files of the appended files block, by filename.
+
+    """
+
     files = {}
     offset = 0
+
     while True:
         try:
-            name_ = struct.unpack_from('14s', obj, offset)[0][:struct.unpack_from('14s', obj, offset)[0].find(0)].decode(STR_CODING)
-            if "" == name_:
-                break
-            length_ = struct.unpack_from('<H', obj[offset:], 14)[0]
-            if 0 == length_:
-                break
-            files[name_] = bytearray(obj[offset + 16:offset + 16 + length_])
-            offset += (int((length_ + 16) / 16) * 16) + 16
-        except (struct.error, ValueError, TypeError):
-            break
+            raw_name = struct.unpack_from('14s', obj, offset)[0]
+            size = struct.unpack_from('<H', obj, offset + 14)[0]
+            name = raw_name[: raw_name.find(0)].decode(STR_CODING)
+        except (struct.error, UnicodeDecodeError):
+            return files
 
-    return files
+        if not name or size == 0:
+            return files
 
-def setting2mapping(obj, config):
+        files[name] = bytearray(obj[offset + 16:offset + 16 + size])
+        offset += ((size + 16) // 16) * 16 + 16
+
+
+def setting2mapping(obj: bytes | bytearray, config: dict) -> dict[str, object]:
     """
-    Decodes binary setting files data to mappings dict
 
-    Known driver files are decoded to readable keys (see '/.drvsetNNN' definitions in SETTING_x), all other files are base64 encoded.
+    Setting files of the appended files block decoded to readable keys, unknown files base64 encoded.
 
-    @param obj:
-        binary decoded setting file data
-
-    @param config: dict
-        config data (see bin2mapping())
-
-    @return:
-        mapped data as dictionary
     """
-    return {name_: drvfile2json(config, name_, raw) for name_, raw in setting2files(obj).items()}
 
-def mapping2setting(obj, new_files, config):
+    return {name: drvfile2json(config, name, raw) for name, raw in setting2files(obj).items()}
+
+
+def mapping2setting(obj: bytearray, new_files: dict[str, object], config: dict) -> bytearray:
     """
-    Merge setting files data from mapping dict into decoded binary
 
-    @param obj:
-        binary decoded config data
+    Decoded configuration data with the restored setting files merged into its appended files block.
 
-    @param new_files:
-        new setting files dict
-
-    @param config: dict
-        config data (see bin2mapping())
-
-    @return:
-        merged binary decoded config data
     """
 
     template_size = config['info'].template_size
-    # extract legacy config data w/o appened files
-    try:
-        new_decode = obj[:template_size]
-    except TypeError:
-        new_decode = bytearray()
-    # extract appened files settings
-    try:
-        new_settings = obj[template_size:]
-    except TypeError:
-        new_settings = bytearray()
-    if len(new_decode) < len(obj) and len(new_files) > 0:
-        # config data has any setting files appended
-        # extract settings files as dict
-        files_ = setting2files(new_settings)
-        for filename in new_files:
-            data_ = new_files[filename]
-            if isinstance(data_, dict):
-                # decoded driver file
-                try:
-                    cfg = json2drvfile(config, filename, data_, files_.get(filename, None))
-                except (ValueError, TypeError, KeyError, struct.error) as err:
-                    log(msg=f"JSON value for the settings file '{filename}' is invalid ({err}), skipped", type_=LogType.WARNING)
-                    continue
-            elif isinstance(data_, str):
-                try:
-                    # backward compatibility: try hex string decoding
-                    cfg = bytearray(bytes.fromhex(data_))
-                except (ValueError, TypeError):
-                    # try base64 string decoding
-                    try:
-                        cfg = bytearray(base64.decodebytes(data_.encode(STR_CODING)))
-                    except (ValueError, AttributeError, TypeError):
-                        log(msg=f"JSON value for the settings file '{filename}' is invalid (must be base64 or hex)", type_=LogType.WARNING)
-                        continue
-            else:
-                log(msg=f"JSON value for the settings file '{filename}' is invalid (must be object, base64 or hex)", type_=LogType.WARNING)
-                continue
-            if state.OPTIONS.verbose:
-                if filename in files_:
-                    if cfg != files_[filename]:
-                        log(msg=f"Setting file '{filename}' changed", type_=LogType.INFO)
-                else:
-                    log(msg=f"Setting file '{filename}' added", type_=LogType.INFO)
-            files_[filename] = cfg
-        new_settings = bytearray()
-        for filename, cfg in files_.items():
-            fsize = len(cfg)
-            header = bytearray(filename.encode())
-            header.extend(bytearray(16 - len(filename)))
-            struct.pack_into("<H", header, 14, fsize)
-            cfg = bytearray(cfg)
-            cfg.extend(bytearray(((int(fsize / 16) * 16) + 16) - fsize))
-            new_settings += header + cfg
+    new_decode = obj[:template_size]
+    new_settings = obj[template_size:]
 
-    return new_decode + new_settings
+    if len(new_decode) == len(obj) or not new_files:
+        return new_decode + new_settings
+
+    files = setting2files(new_settings)
+    for filename, data in new_files.items():
+        cfg = restored_file(config, filename, data, files.get(filename))
+        if cfg is None:
+            continue
+        report_file_change(filename, cfg, files)
+        files[filename] = cfg
+
+    return new_decode + files2setting(files)
+
+
+def restored_file(config: dict, filename: str, data: object, base: bytearray | None) -> bytearray | None:
+    """
+
+    Binary data of one restored setting file, None when the JSON value cannot be read.
+
+    """
+
+    if isinstance(data, dict):
+        try:
+            return json2drvfile(config, filename, data, base)
+        except (ValueError, TypeError, KeyError, struct.error) as err:
+            log(msg=f"JSON value for the settings file '{filename}' is invalid ({err}), skipped", type_=LogType.WARNING)
+            return None
+
+    if not isinstance(data, str):
+        log(msg=f"JSON value for the settings file '{filename}' is invalid (must be object, base64 or hex)", type_=LogType.WARNING)
+        return None
+
+    try:
+        return bytearray(bytes.fromhex(data))
+    except ValueError:
+        pass
+
+    try:
+        return bytearray(base64.decodebytes(data.encode(STR_CODING)))
+    except ValueError:
+        log(msg=f"JSON value for the settings file '{filename}' is invalid (must be base64 or hex)", type_=LogType.WARNING)
+        return None
+
+
+def report_file_change(filename: str, cfg: bytearray, files: dict[str, bytearray]) -> None:
+    """
+
+    Report a changed or added setting file when reporting every step.
+
+    """
+
+    if not state.OPTIONS.verbose:
+        return
+
+    if filename not in files:
+        log(msg=f"Setting file '{filename}' added", type_=LogType.INFO)
+        return
+
+    if cfg != files[filename]:
+        log(msg=f"Setting file '{filename}' changed", type_=LogType.INFO)
+
+
+def files2setting(files: dict[str, bytearray]) -> bytearray:
+    """
+
+    Appended files block holding the given setting files.
+
+    """
+
+    settings = bytearray()
+    for filename, cfg in files.items():
+        size = len(cfg)
+        header = bytearray(filename.encode())
+        header.extend(bytearray(16 - len(filename)))
+        struct.pack_into("<H", header, 14, size)
+
+        data = bytearray(cfg)
+        data.extend(bytearray(((size // 16) * 16) + 16 - size))
+        settings += header + data
+
+    return settings

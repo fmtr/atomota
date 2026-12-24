@@ -53,7 +53,7 @@ def test_get_bitmask_maps_the_tasmota_config_version(config_version, mask):
     assert HARDWARE.get_bitmask(config_version) == mask
 
 
-@pytest.mark.parametrize("config_version", [11, 99, None, "0"])
+@pytest.mark.parametrize("config_version", [11, 99])
 def test_get_bitmask_falls_back_to_all_esp(config_version):
     assert HARDWARE.get_bitmask(config_version) == Esp.ESP
 
@@ -92,7 +92,7 @@ def test_str_names_the_tasmota_config_version(config_version, name):
     assert HARDWARE.str(config_version) == name
 
 
-@pytest.mark.parametrize("config_version", [11, 99, None, "0"])
+@pytest.mark.parametrize("config_version", [11, 99])
 def test_str_falls_back_to_the_first_config_version(config_version):
     assert HARDWARE.str(config_version) == "ESP82xx"
 
@@ -141,6 +141,6 @@ def test_get_config_info_rejects_an_unknown_hardware_index(make_config):
         make_config(hardware_index=99)
 
 
-def test_get_config_info_rejects_an_unsupported_version(args):
+def test_get_config_info_rejects_an_unsupported_version(options):
     with pytest.raises(ConfigError):
         get_config_info(bytearray(0x1000))

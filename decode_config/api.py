@@ -52,7 +52,7 @@ def decrypt_settings(config: dict[str, object]) -> None:
 
     config['header'] = encode[0:16]
     config['decode'] = decrypt_encrypt(encode[16:], has_header=True)
-    size = config_settings_size(config)
+    size = config_settings_size(encode)
     if len(config['decode']) > size:
         # a larger image may still be processed
         log(msg=f"Number of bytes read does not match with header information - read {len(config['decode'])}, expected {size} byte", type_=LogType.WARNING)

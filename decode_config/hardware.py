@@ -25,7 +25,7 @@ class Esp(IntFlag):
 
 
 class Hardware:
-    """ESPxx configuration data hardware class."""
+    """Naming and matching of the ESP platforms of Tasmota configuration data."""
 
     # Hardware bitmask and description
     config = (
@@ -37,6 +37,7 @@ class Hardware:
         (Esp.ESP32P4,       "ESP32-P4"),
         (Esp.ESP,           "ESP82xx/32"),
     )
+    masks = tuple(mask for mask, _ in config)
 
     # Tasmota config_version values
     # Must match the number and order for Settings->config_version in Tasmota settings.ino
@@ -67,57 +68,46 @@ class Hardware:
         "ESP32-C61",
     )
 
-    def get_bitmask(self, config_version):
+    def get_bitmask(self, config_version: int) -> Esp:
         """
-        Get hardware bitmask based on Tasmota config_version
+
+        Bitmask of the platform a Tasmota config_version describes.
+
         """
         try:
             return self.config_versions[config_version]
-        except (IndexError, KeyError, TypeError):
+        except IndexError:
             return Esp.ESP
 
-    def hstr(self, setting_hardware):
+    def hstr(self, setting_hardware: Esp) -> str:
         """
-        Create an dict index string based on hardware
 
-        @param setting_hardware:
-            hardware definition value from setting
+        Text pool index name of a settings hardware bitmask.
 
-        @return:
-            dict index string
         """
         try:
-            return 'TEXTINDEX_'+self.config[[hw[0] for hw in self.config].index(setting_hardware)][1]
-        except (ValueError, IndexError):
-            return 'TEXTINDEX_'+self.config[len(self.config)-1][1]
+            description = self.config[self.masks.index(setting_hardware)][1]
+        except ValueError:
+            description = self.config[-1][1]
 
-    def str(self, config_version):
+        return f"TEXTINDEX_{description}"
+
+    def str(self, config_version: int) -> str:
         """
-        Create hardware string
 
-        @param config_version:
-            config_version value from Tasmota configuration
+        Name of the platform a Tasmota config_version describes.
 
-        @return:
-            hardware string
         """
         try:
             return self.config_versions_str[config_version]
-        except (IndexError, KeyError, TypeError):
+        except IndexError:
             return self.config_versions_str[0]
 
-    def match(self, setting_hardware, config_version):
+    def match(self, setting_hardware: Esp, config_version: int) -> bool:
         """
-        Test match of setting hardware with config data from Tasmota
 
-        @param setting_hardware:
-            hardware definition value from setting
+        Whether a setting exists on the platform of the configuration data.
 
-        @param config_version:
-            config_version vvalue from Tasmota configuration
-
-        @return:
-            True if setting hardware matchs Tasmota configuration data
         """
         return (setting_hardware & self.get_bitmask(config_version)) != 0
 

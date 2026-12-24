@@ -11,19 +11,10 @@ from decode_config.converters import cmnd_converter, read_converter, write_conve
 from decode_config.fielddef import exec_function, get_fieldlength, get_fieldminmax, get_formatcount, get_formattype, get_subfielddef, validate_value
 from decode_config.hardware import Esp
 from decode_config.helpers import passwordread
-from decode_config.options import Options
 from decode_config.tests.support import fielddef
 
 
 ESP82 = Esp.ESP82
-
-
-@pytest.fixture
-def args(monkeypatch):
-    """Default options replacing the module global."""
-    options = Options()
-    monkeypatch.setattr(state, "OPTIONS", options)
-    return options
 
 
 @pytest.fixture
@@ -285,8 +276,8 @@ def test_read_converter_hides_a_disabled_field(config):
     assert read_converter(5, fielddef(ESP82, "B", 0x04, None, False)) is False
 
 
-def test_read_converter_still_applies_the_password_converter_for_raw_values(args, config):
-    args.jsonhidepw = True
+def test_read_converter_still_applies_the_password_converter_for_raw_values(options, config):
+    options.jsonhidepw = True
     field = fielddef(ESP82, "s", 0x04, None, passwordread)
     assert read_converter("secret", field, raw=True) == HIDDEN_PASSWORD
 
