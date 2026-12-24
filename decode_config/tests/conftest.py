@@ -5,7 +5,9 @@ import struct
 
 import pytest
 
-from decode_config import core, state
+from decode_config import state
+from decode_config.codec import get_config_info, get_settingcrc32
+from decode_config.mapping import bin2mapping
 
 VERSION_16_1_0_1 = 0x10010001
 SIZE_16_1_0_1 = 0x1000
@@ -45,14 +47,14 @@ def make_config(args, monkeypatch):
         struct.pack_into("<L", data, 0x008, version)
         struct.pack_into("<B", data, 0xF36, hardware_index)
         struct.pack_into("<L", data, 0xFF8, 1_700_000_000)
-        struct.pack_into("<L", data, size - 4, core.get_settingcrc32(data))
+        struct.pack_into("<L", data, size - 4, get_settingcrc32(data))
         config = {
             "decode": data,
             "encode": bytes(data),
-            "info": core.get_config_info(bytes(data)),
+            "info": get_config_info(bytes(data)),
         }
         monkeypatch.setitem(state.CONFIG, "info", config["info"])
-        monkeypatch.setitem(state.CONFIG, "valuemapping", core.bin2mapping(config, raw=True))
+        monkeypatch.setitem(state.CONFIG, "valuemapping", bin2mapping(config, raw=True))
         return config
 
     return make

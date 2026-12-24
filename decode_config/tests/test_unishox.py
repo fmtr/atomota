@@ -2,18 +2,19 @@
 
 import pytest
 
-from decode_config import core
+from decode_config.constants import STR_CODING
+from decode_config.unishox import Unishox
 
 
 @pytest.fixture
 def unishox():
     """A single Unishox codec instance."""
-    return core.Unishox()
+    return Unishox()
 
 
 def compress(unishox, text, buffer_size=None):
     """Compress text and report the codec return value plus the produced bytes."""
-    source = text.encode(core.STR_CODING)
+    source = text.encode(STR_CODING)
     size = buffer_size or len(source) * 2 + 8
     destination = bytearray(size)
     written = unishox.compress(source, len(source), destination, size)
@@ -28,7 +29,7 @@ def decompress(unishox, data, buffer_size=512):
     written = unishox.decompress(data, len(data), destination, buffer_size)
     if written < 0:
         return written, ""
-    return written, bytes(destination[:written]).decode(core.STR_CODING)
+    return written, bytes(destination[:written]).decode(STR_CODING)
 
 
 RULE = "on button1#state do power1 toggle end"
@@ -61,13 +62,13 @@ def test_compress_reports_the_number_of_written_bytes(unishox):
 def test_decompress_reports_the_number_of_written_bytes(unishox):
     _, compressed = compress(unishox, RULE)
     written, restored = decompress(unishox, compressed)
-    assert written == len(restored.encode(core.STR_CODING)) > 0
+    assert written == len(restored.encode(STR_CODING)) > 0
 
 
 def test_a_repetitive_rule_becomes_shorter(unishox):
     text = RULE * 10
     written, compressed = compress(unishox, text)
-    assert written < len(text.encode(core.STR_CODING))
+    assert written < len(text.encode(STR_CODING))
     _, restored = decompress(unishox, compressed)
     assert restored == text
 
