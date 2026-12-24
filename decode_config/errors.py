@@ -1,13 +1,11 @@
-"""Program exit codes and their descriptions."""
+"""The error raised by the API and the kinds of failure it reports."""
 
 from enum import IntEnum
 
 
 class ExitCode(IntEnum):
-    """Program return codes."""
+    """Kind of failure reported by a `ConfigError`."""
 
-    OK = 0
-    RESTORE_SKIPPED = 1
     ARGUMENT_ERROR = 2
     FILE_NOT_FOUND = 3
     DATA_SIZE_MISMATCH = 4
@@ -19,7 +17,6 @@ class ExitCode(IntEnum):
     DOWNLOAD_CONFIG_ERROR = 10
     UPLOAD_CONFIG_ERROR = 11
     INVALID_DATA = 12
-    MODULE_NOT_FOUND = 20
     INTERNAL_ERROR = 21
     HTTP_CONNECTION_ERROR = 22
     MQTT_CONNECTION_ERROR = 23
@@ -32,8 +29,6 @@ class ExitCode(IntEnum):
 
 
 EXITCODE_MESSAGES = {
-    ExitCode.OK: "OK",
-    ExitCode.RESTORE_SKIPPED: "Restore skipped",
     ExitCode.ARGUMENT_ERROR: "Parameter error",
     ExitCode.FILE_NOT_FOUND: "File not found",
     ExitCode.DATA_SIZE_MISMATCH: "Data size mismatch",
@@ -45,8 +40,20 @@ EXITCODE_MESSAGES = {
     ExitCode.DOWNLOAD_CONFIG_ERROR: "Download error",
     ExitCode.UPLOAD_CONFIG_ERROR: "Upload error",
     ExitCode.INVALID_DATA: "Invalid data",
-    ExitCode.MODULE_NOT_FOUND: "Module not found",
     ExitCode.INTERNAL_ERROR: "Internal error",
     ExitCode.HTTP_CONNECTION_ERROR: "HTTP connection error",
     ExitCode.MQTT_CONNECTION_ERROR: "MQTT connection error",
 }
+
+
+class ConfigError(Exception):
+    """
+
+    A Tasmota configuration source or restore data that cannot be processed.
+
+    """
+
+    def __init__(self, status: ExitCode, message: str) -> None:
+        self.status = status
+        self.message = message
+        super().__init__(f"#{status:d} {status.message} - {message}")

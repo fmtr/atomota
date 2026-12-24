@@ -1,9 +1,7 @@
-"""Diagnostic output and exit-code bookkeeping."""
+"""Diagnostic output of a decode-config run."""
 
 import sys
 from enum import StrEnum
-from decode_config.errors import ExitCode
-from decode_config import state
 
 
 class LogType(StrEnum):
@@ -11,64 +9,13 @@ class LogType(StrEnum):
 
     INFO = "INFO"
     WARNING = "WARNING"
-    ERROR = "ERROR"
 
 
-def lineno():
-    """
-    Get the line number of the caller - used for the line argument of log()
-
-    @return:
-        source line number of the call of lineno()
-    """
-    return sys._getframe(1).f_lineno    # pylint: disable=protected-access
-
-
-def log(status=ExitCode.OK, msg="end", type_=LogType.ERROR, src=None, doexit=None, line=None):
-    """
-    Called when the program should be exit
-
-    @param status:
-        the exit status program returns to callert
-    @param msg:
-        the msg logged before exit
-    @param type_:
-        msg type: 'INFO', 'WARNING' or 'ERROR'
-    @param doexit:
-        True to exit program, otherwise return
+def log(msg: str, type_: LogType = LogType.INFO) -> None:
     """
 
-    def message(msg, type_=None, status=None, line=None):
-        """
-        Writes a message to stdout
+    Write a message to stderr.
 
-        @param msg:
-            message to output
-        @param type_:
-            INFO, WARNING or ERROR
-        @param status:
-            status number
-        """
-        sdelimiter = ' ' if status is not None and type_ is not None and status > 0 else ''
-        styp = type_ if type_ is not None else ''
-        sdelimiter2 = sdelimiter if line is not None else ''
-        sstatus = status if status is not None and status > 0 else ''
-        scolon = ': ' if type_ is not None or line is not None else ''
-        slineno = f'(@{line:04d})' if line is not None else ''
-        print(f'{styp}{sdelimiter}{sstatus}{sdelimiter2}{slineno}{scolon}{msg}', file=sys.stderr)
-
-    if src is not None:
-        msg = f'{src} ({msg})'
-    message(msg, type_=type_ if status != ExitCode.OK else LogType.INFO, status=status, line=line)
-    if status:
-        # keep the last error/warning/restore skipped status - plain messages (status 0 or None) must not reset it
-        state.EXIT_CODE = status
-    if LogType.INFO == type_ and doexit is None:
-        doexit = False
-    if LogType.WARNING == type_:
-        doexit = not state.OPTIONS.ignorewarning
-    if LogType.ERROR == type_ and doexit is None:
-        doexit = True
-    if doexit:
-        log(msg=f"Premature exit - #{status} {status.message}", type_=None, status=None, line=None)
-        sys.exit(status)    # not EXIT_CODE: the log() call above has reset it to None (status=None)
+    """
+    prefix = "" if type_ is LogType.INFO else f"{type_}: "
+    print(f"{prefix}{msg}", file=sys.stderr)

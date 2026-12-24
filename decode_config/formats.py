@@ -43,7 +43,7 @@ def get_jsonstr(configmapping, jsonsort, jsonindent, jsoncompact, jsonheader=Tru
         configmapping,
         ensure_ascii=False,
         sort_keys=jsonsort,
-        indent=None if (jsonindent is None or state.OPTIONS.jsonindent < 0) else jsonindent,
+        indent=None if jsonindent is None or jsonindent < 0 else jsonindent,
         separators=(',', ':') if jsoncompact else (', ', ': ')
         )
     for str_ in conv_keys:

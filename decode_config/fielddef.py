@@ -7,10 +7,9 @@ import sys
 
 from decode_config import state
 from decode_config.constants import SETTING_OBJECTS
-from decode_config.errors import ExitCode
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.hardware import HARDWARE
 from decode_config.helpers import safe_eval
-from decode_config.logs import lineno, log
 from decode_config.models import FieldData, FieldDef
 
 
@@ -83,7 +82,7 @@ def exec_function(func_, value, idx=None):
 
     except Exception as err:    # pylint: disable=broad-except
         # intentionally broad: converter code from the settings table may raise any exception on invalid values
-        log(ExitCode.INTERNAL_ERROR, f'{err}', line=lineno())
+        raise ConfigError(ExitCode.INTERNAL_ERROR, f"{err}") from err
 
     return value
 

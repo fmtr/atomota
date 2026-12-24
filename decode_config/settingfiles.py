@@ -6,11 +6,11 @@ import os.path
 import struct
 from decode_config.codec import get_cfgcrc32
 from decode_config.constants import STR_CODING, TASM_FILE_JSON_DRIVER
-from decode_config.errors import ExitCode
+from decode_config.errors import ConfigError, ExitCode
 from decode_config.fielddef import get_fieldlength
 from decode_config.fields import get_field, set_field
 from decode_config.hardware import HARDWARE
-from decode_config.logs import LogType, lineno, log
+from decode_config.logs import LogType, log
 from decode_config import state
 def load_tasmotaconfig(filename):
     """
@@ -22,21 +22,14 @@ def load_tasmotaconfig(filename):
     @return:
         binary config data (encrypted) or None on error
     """
-    encode_cfg = None
-
     # read config from a file
     if not os.path.isfile(filename):    # check file exists
-        log(ExitCode.FILE_NOT_FOUND, f"File '{filename}' not found", line=lineno())
+        raise ConfigError(ExitCode.FILE_NOT_FOUND, f"File '{filename}' not found")
 
     if state.OPTIONS.verbose:
         log(msg=f"Load data from file '{filename}'", type_=LogType.INFO)
-    try:
-        with open(filename, "rb") as tasmotafile:
-            encode_cfg = tasmotafile.read()
-    except OSError as err:
-        log(ExitCode.INTERNAL_ERROR, f"'{filename}' {err}", line=lineno())
-
-    return encode_cfg
+    with open(filename, "rb") as tasmotafile:
+        return tasmotafile.read()
 
 def settingfile_fielddef(config, filename):
     """
@@ -194,7 +187,7 @@ def mapping2setting(obj, new_files, config):
                 try:
                     cfg = json2drvfile(config, filename, data_, files_.get(filename, None))
                 except (ValueError, TypeError, KeyError, struct.error) as err:
-                    log(ExitCode.DATA_SIZE_MISMATCH, f"JSON value for the settings file '{filename}' is invalid ({err}), skipped", type_=LogType.WARNING, line=lineno())
+                    log(msg=f"JSON value for the settings file '{filename}' is invalid ({err}), skipped", type_=LogType.WARNING)
                     continue
             elif isinstance(data_, str):
                 try:
@@ -205,10 +198,10 @@ def mapping2setting(obj, new_files, config):
                     try:
                         cfg = bytearray(base64.decodebytes(data_.encode(STR_CODING)))
                     except (ValueError, AttributeError, TypeError):
-                        log(ExitCode.DATA_SIZE_MISMATCH, f"JSON value for the settings file '{filename}' is invalid (must be base64 or hex)", type_=LogType.WARNING, line=lineno())
+                        log(msg=f"JSON value for the settings file '{filename}' is invalid (must be base64 or hex)", type_=LogType.WARNING)
                         continue
             else:
-                log(ExitCode.DATA_SIZE_MISMATCH, f"JSON value for the settings file '{filename}' is invalid (must be object, base64 or hex)", type_=LogType.WARNING, line=lineno())
+                log(msg=f"JSON value for the settings file '{filename}' is invalid (must be object, base64 or hex)", type_=LogType.WARNING)
                 continue
             if state.OPTIONS.verbose:
                 if filename in files_:

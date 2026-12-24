@@ -5,6 +5,7 @@ import pytest
 from decode_config import settings
 from decode_config.codec import get_config_info
 from decode_config.constants import SETTINGVAR
+from decode_config.errors import ConfigError
 from decode_config.hardware import HARDWARE, Esp
 
 
@@ -136,10 +137,10 @@ def test_get_config_info_reads_the_hardware_index(make_config):
 
 
 def test_get_config_info_rejects_an_unknown_hardware_index(make_config):
-    with pytest.raises(SystemExit):
+    with pytest.raises(ConfigError):
         make_config(hardware_index=99)
 
 
 def test_get_config_info_rejects_an_unsupported_version(args):
-    with pytest.raises(SystemExit):
+    with pytest.raises(ConfigError):
         get_config_info(bytearray(0x1000))

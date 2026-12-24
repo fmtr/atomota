@@ -676,7 +676,7 @@ test = [
 requires-dist = [
     { name = "corio", extras = ["dm"], editable = "../corio" },
     { name = "corio", extras = ["test"], marker = "extra == 'test'", editable = "../corio" },
-    { name = "paho-mqtt" },
+    { name = "paho-mqtt", specifier = "~=2.2" },
     { name = "requests" },
 ]
 provides-extras = ["test"]

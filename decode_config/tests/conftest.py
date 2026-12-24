@@ -20,7 +20,6 @@ def args(monkeypatch):
         debug=False,
         extension=True,
         filter=None,
-        ignorewarning=True,
         jsonhidepw=False,
         jsonindent=-1,
         verbose=False,
