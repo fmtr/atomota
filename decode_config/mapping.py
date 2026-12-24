@@ -12,11 +12,11 @@ from decode_config.errors import ConfigError, ExitCode
 from decode_config.fields import get_field, is_filtergroup, set_cmnd, set_field
 from decode_config.hardware import HARDWARE, Esp
 from decode_config.logs import LogType, log
-from decode_config.models import FieldAddress, FieldCommand, FieldData, FieldDef, Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
+from decode_config.models import Config, FieldAddress, FieldCommand, FieldData, FieldDef, Header, HeaderData, HeaderEnvironment, HeaderTemplate, Version
 from decode_config.settingfiles import mapping2setting, setting2mapping
 
 
-def bin2mapping(config: dict, raw: bool = False) -> dict[str, object]:
+def bin2mapping(config: Config, raw: bool = False) -> dict[str, object]:
     """
 
     Value mapping of decoded configuration data, raw values only when `raw` is set.
@@ -49,7 +49,7 @@ def bin2mapping(config: dict, raw: bool = False) -> dict[str, object]:
     return valuemapping
 
 
-def read_size(config: dict) -> int | None:
+def read_size(config: Config) -> int | None:
     """
 
     Settings size recorded in the image, None when the template has no such field.
@@ -70,7 +70,7 @@ def read_size(config: dict) -> int | None:
     return size
 
 
-def read_crc(config: dict) -> int:
+def read_crc(config: Config) -> int:
     """
 
     Settings checksum read from the image, calculated when the template has no such field.
@@ -84,7 +84,7 @@ def read_crc(config: dict) -> int:
     return get_settingcrc(config['decode'][:config['info'].template_size])
 
 
-def read_crc32(config: dict) -> int:
+def read_crc32(config: Config) -> int:
     """
 
     Settings CRC32 read from the image, calculated when the template has no such field.
@@ -98,7 +98,7 @@ def read_crc32(config: dict) -> int:
     return get_settingcrc32(config['decode'][:config['info'].template_size])
 
 
-def read_timestamp(config: dict) -> int:
+def read_timestamp(config: Config) -> int:
     """
 
     Timestamp of the image, the current time when the template has no such field.
@@ -112,7 +112,7 @@ def read_timestamp(config: dict) -> int:
     return int(time.time())
 
 
-def report_checksums(config: dict, crc: int, crc32: int) -> None:
+def report_checksums(config: Config, crc: int, crc32: int) -> None:
     """
 
     Warn when a checksum stored in the image does not match the data read.
@@ -142,7 +142,7 @@ def drop_empty_values(valuemapping: dict[str, object]) -> None:
             valuemapping.pop(key)
 
 
-def build_header(config: dict, crc: int, crc32: int, size: int | None, timestamp: int) -> Header:
+def build_header(config: Config, crc: int, crc32: int, size: int | None, timestamp: int) -> Header:
     """
 
     Header describing the decoded configuration image.
@@ -183,7 +183,7 @@ def build_header(config: dict, crc: int, crc32: int, size: int | None, timestamp
     return Header(timestamp=timestamp_text, data=data, template=template, env=env)
 
 
-def mapping2bin(config: dict, jsonconfig: dict[str, object], filename: str = "") -> bytearray:
+def mapping2bin(config: Config, jsonconfig: dict[str, object], filename: str = "") -> bytearray:
     """
 
     Decoded configuration data with the restored values written into it.
@@ -202,7 +202,7 @@ def mapping2bin(config: dict, jsonconfig: dict[str, object], filename: str = "")
     return buffer
 
 
-def write_setting(config: dict, buffer: bytearray, name: str, data: object, filename: str) -> None:
+def write_setting(config: Config, buffer: bytearray, name: str, data: object, filename: str) -> None:
     """
 
     Write one restored value into the settings buffer.
@@ -223,7 +223,7 @@ def write_setting(config: dict, buffer: bytearray, name: str, data: object, file
     set_field(buffer, config['info'].hardware, name, fielddef, data, addroffset=0, filename=filename)
 
 
-def is_unchanged(config: dict, name: str, fielddef: FieldDef, data: object) -> bool:
+def is_unchanged(config: Config, name: str, fielddef: FieldDef, data: object) -> bool:
     """
 
     Whether a restored value already matches the value in the settings data.
@@ -236,7 +236,7 @@ def is_unchanged(config: dict, name: str, fielddef: FieldDef, data: object) -> b
         return False
 
 
-def write_checksum(config: dict, buffer: bytearray) -> None:
+def write_checksum(config: Config, buffer: bytearray) -> None:
     """
 
     Store the checksum of the settings data in the buffer, CRC32 taking precedence over CRC.
@@ -254,7 +254,7 @@ def write_checksum(config: dict, buffer: bytearray) -> None:
         struct.pack_into(crc_fielddef.format, buffer, crc_fielddef.address.base, get_settingcrc(settings))
 
 
-def mapping2cmnd(config: dict) -> dict[str, list[str]]:
+def mapping2cmnd(config: Config) -> dict[str, list[str]]:
     """
 
     Tasmota commands restoring the grouped configuration data.

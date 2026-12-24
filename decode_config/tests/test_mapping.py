@@ -82,7 +82,14 @@ def test_mapping2bin_writes_changed_values(config):
 
     written = mapping2bin(config, mapping)
     restored = bin2mapping(
-        {"decode": written, "encode": bytes(written), "info": get_config_info(bytes(written))},
+        {
+            "decode": written,
+            "encode": bytes(written),
+            "header": None,
+            "info": get_config_info(bytes(written)),
+            "valuemapping": {},
+            "groupmapping": {},
+        },
         raw=False,
     )
 
@@ -94,17 +101,14 @@ def test_mapping2bin_writes_changed_values(config):
 
 
 def test_mapping2cmnd_groups_the_commands(config):
-    cmnds = mapping2cmnd(
-        {
-            "info": config["info"],
-            "groupmapping": {
-                "blinktime": 150,
-                "power": {"power1": 1},
-                "sleep": 4,
-                "mqtt_port": 1883,
-            },
-        }
-    )
+    config["groupmapping"] = {
+        "blinktime": 150,
+        "power": {"power1": 1},
+        "sleep": 4,
+        "mqtt_port": 1883,
+    }
+
+    cmnds = mapping2cmnd(config)
     assert cmnds == {
         "Control": ["BlinkTime 150", "Power1 1"],
         "Management": ["Sleep 4"],
@@ -113,5 +117,7 @@ def test_mapping2cmnd_groups_the_commands(config):
 
 
 def test_mapping2cmnd_skips_a_name_that_the_template_does_not_know(config):
-    cmnds = mapping2cmnd({"info": config["info"], "groupmapping": {"no_such_setting": 5}})
+    config["groupmapping"] = {"no_such_setting": 5}
+
+    cmnds = mapping2cmnd(config)
     assert cmnds == {}

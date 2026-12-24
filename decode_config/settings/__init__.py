@@ -390,7 +390,9 @@ SETTINGS = [Template(version=version, size=size, definition=definition) for vers
 
 def check_setting_definition():
     """
-    Parse every shipped settings template, raising on a malformed definition
+
+    Parse every shipped settings template, raising on a malformed definition.
+
     """
     return all(template.fields for template in SETTINGS)
 

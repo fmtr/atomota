@@ -110,7 +110,7 @@ def pull_http() -> bytes:
     return get_tasmotaconfig("dl", http_host, http_port, http_username, http_password, contenttype="application/octet-stream")
 
 
-def push_http(encode_cfg: bytes) -> None:
+def push_http(encode_cfg: bytes | bytearray) -> None:
     """
 
     Upload encrypted configuration data to a Tasmota device by http.

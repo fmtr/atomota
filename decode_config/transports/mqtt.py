@@ -126,7 +126,7 @@ def connect_client(
     return client
 
 
-def pull_mqtt(use_base64: bool = True) -> bytearray:
+def pull_mqtt(use_base64: bool = True) -> bytes:
     """
 
     Download the encrypted configuration data from a Tasmota device by MQTT.
@@ -244,10 +244,13 @@ def pull_mqtt(use_base64: bool = True) -> bytearray:
     if state.OPTIONS.verbose:
         log(msg=f"{file_type_name} downloaded by MQTT as {file_name}", type_=LogType.INFO)
 
-    return dobj
+    if dobj is None:
+        raise ConfigError(ExitCode.DOWNLOAD_CONFIG_ERROR, "No configuration data was received by MQTT")
+
+    return bytes(dobj)
 
 
-def push_mqtt(encode_cfg: bytes, use_base64: bool = True) -> None:
+def push_mqtt(encode_cfg: bytes | bytearray, use_base64: bool = True) -> None:
     """
 
     Upload encrypted configuration data to a Tasmota device by MQTT.
