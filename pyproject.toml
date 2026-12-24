@@ -82,3 +82,4 @@ Source = "https://github.com/fmtr/decode-config"
 Issues = "https://github.com/fmtr/decode-config/issues"
 Upstream = "https://github.com/tasmota/decode-config"
 
+[project.scripts]
