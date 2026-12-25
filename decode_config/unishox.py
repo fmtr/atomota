@@ -1,5 +1,27 @@
 """Unishox string (de)compressor used by Tasmota rules."""
 
+#
+# Copyright 2019 Siara Logics (cc)
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# This file is a modified copy of the Unishox2 Python decoder from
+# https://github.com/siara-cc/Unishox2. Stephan Hadinger wrote the original,
+# Norbert Richter revised it for the Tasmota configuration format, and it was
+# extracted from the upstream single-file decode-config script into this
+# module in 2026. The license text is in LICENSES/Apache-2.0.txt.
+#
+
 # ======================================================================
 # Tasmota config data handling
 # ======================================================================

@@ -1,20 +1,31 @@
 """Backup, restore and decode configuration data of Tasmota devices."""
 
 #
-# Copyright (C) 2026 Norbert Richter <mail@ricno.de>
+# The notice of the original work, kept as its author wrote it:
 #
-# This program is free software: you can redistribute it and/or modify
-# it under the terms of the GNU Lesser General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
+#     decode-config.py - Backup/Restore Tasmota configuration data
 #
-# This program is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU Lesser General Public License for more details.
+#     Copyright (C) 2026 Norbert Richter <mail@ricno.de>
 #
-# You should have received a copy of the GNU Lesser General Public License
-# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#     This program is free software: you can redistribute it and/or modify
+#     it under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     This program is distributed in the hope that it will be useful,
+#     but WITHOUT ANY WARRANTY; without even the implied warranty of
+#     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#     GNU General Public License for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+# The LICENSE file and the package metadata of the original project grant the
+# GNU Lesser General Public License, version 3 or later, and this fork is
+# distributed under that license. See LICENSE.
+#
+# This is a modified version of the original work, changed in 2026. The
+# modifications are listed in NOTICE and are Copyright (C) 2026 Edward Brown.
 #
 
 from decode_config.api import decode
