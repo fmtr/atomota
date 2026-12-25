@@ -224,8 +224,8 @@ tox -e dev
 
 LGPL-3.0-or-later, see [LICENSE](LICENSE).
 
-Copyright (C) 2018-2026 Norbert Richter, the author of the original [decode-config](https://github.com/tasmota/decode-config).
+Copyright (C) Norbert Richter, the author of the original [decode-config](https://github.com/tasmota/decode-config). Copyright (C) 2026 Edward Brown covers the modifications in this fork.
 
-This is a modified version of that work, as required by section 4 of the GNU Lesser General Public License version 3. In 2026 the command line interface and console reporting were removed, the single script was split into the modules listed above, the constants and settings tables were converted into models, and the decoding and encoding steps were given the Python API documented here.
+This is a modified version of that work, as required by section 2 of the GNU Lesser General Public License version 3, read with section 5 of the GNU General Public License version 3. The changes were made in 2026: the command line interface and console reporting were removed, the single script was split into the modules listed above, the constants and settings tables were converted into models, and the decoding and encoding steps were given the Python API documented here. [NOTICE](NOTICE) lists them and records the upstream commit this fork starts from.
 
-`decode_config/unishox.py` is the Unishox string compressor written by Stephan Hadinger and revised by Norbert Richter, redistributed here under the same license as the rest of the package.
+`decode_config/unishox.py` is not covered by that license. It is the Unishox2 string compressor written by Stephan Hadinger and revised by Norbert Richter, copyright 2019 Siara Logics (cc), used here under the [Apache License, Version 2.0](LICENSES/Apache-2.0.txt).

@@ -1,0 +1,60 @@
+Provenance
+==========
+
+This package is a modified version of decode-config, taken from the upstream
+project at https://github.com/tasmota/decode-config, branch development,
+commit fc917685f2a999c14b2192b4456eea6d85604c44 (version 16.1.0.1). The
+changes were made in 2026.
+
+The original work is Copyright (C) Norbert Richter <mail@ricno.de> and is
+licensed under the GNU Lesser General Public License, version 3 or later, as
+stated by the LICENSE file and the package metadata of the upstream project.
+That license text is in LICENSE and is carried here unchanged.
+
+The modifications are Copyright (C) 2026 Edward Brown, and are distributed
+under the same license. Relative to the commit above they are:
+
+- The single script was split into the modules of the package, with one module
+  per range of settings templates under the settings subpackage.
+- The command line interface, its argument parser, the console help text and
+  the console reporting were removed. decode(), backup() and restore() replace
+  main(), so every operation is a function call.
+- Failures raise ConfigError instead of printing a message and calling
+  sys.exit(), leaving the caller to decide what a failure means.
+- The constants became enums, and the settings tables became models that are
+  validated when the package is imported.
+- The configuration mapping is described by the Config type.
+- The exit code descriptions are carried on the ExitCode enum itself.
+- The obsolete command line parameters, the console help text and the
+  cmnduseruleconcat rule splitting option were removed.
+- Warnings no longer abort a run, ignorewarning became forceversion, and a
+  file:// source resolves relative to Options.source_path.
+- decrypt_settings() passed the configuration mapping where the size function
+  expects the encoded image. That upstream error is fixed.
+- The package is built and tested with corio.
+
+Third-party code
+================
+
+unishox.py
+----------
+
+Copyright 2019 Siara Logics (cc)
+
+This file is licensed under the Apache License, Version 2.0. The license text
+is in LICENSES/Apache-2.0.txt and is not covered by the LGPL that applies to
+the rest of the package.
+
+Stephan Hadinger wrote the original Unishox2 Python decoder at
+https://github.com/siara-cc/Unishox2. Norbert Richter revised it for the
+Tasmota configuration format, and this package carries a further modified copy
+of it.
+
+Tasmota
+=======
+
+The settings templates describe the configuration layout of Tasmota, which is
+licensed under the GNU General Public License, version 3, and developed at
+https://github.com/arendst/Tasmota. The templates in this package come from
+the upstream decode-config project, which derived them from the Tasmota
+configuration layout. No Tasmota source code is distributed here.
