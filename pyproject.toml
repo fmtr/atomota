@@ -26,11 +26,11 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["decode_config*"]
+include = ["atomota*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-decode_config = ["pyproject.package.toml", "**/assets/**"]
+atomota = ["pyproject.package.toml", "**/assets/**"]
 
 [tool.uv.config-settings-package.corio]
 editable_mode = "compat"
@@ -47,20 +47,20 @@ requires = ["tox>=4.22", "tox-uv>=1"]
 env_list = ["prod"]
 
 [tool.tox.env.dev]
-description = "Run decode_config tests."
+description = "Run atomota tests."
 deps = ["-e ../corio[dm,test]", "paho-mqtt~=2.2", "requests"]
-commands = [["python", "-m", "pytest", "-q", {replace = "posargs", default = ["decode_config/tests"], extend = true}]]
+commands = [["python", "-m", "pytest", "-q", {replace = "posargs", default = ["atomota/tests"], extend = true}]]
 install_command = ["uv", "pip", "install", "--refresh-package", "corio", "{opts}", "{packages}"]
 skip_install = true
 
 [tool.tox.env.prod]
-description = "Run decode_config tests."
-deps = ["corio[test]~=2.22.4"]
-commands = [["python", "-m", "pytest", "-q", {replace = "posargs", default = ["decode_config/tests"], extend = true}]]
+description = "Run atomota tests."
+deps = ["corio[test]~=2.22.5"]
+commands = [["python", "-m", "pytest", "-q", {replace = "posargs", default = ["atomota/tests"], extend = true}]]
 install_command = ["uv", "pip", "install", "--refresh-package", "corio", "{opts}", "{packages}"]
 
 [project]
-name = "decode_config"
+name = "atomota"
 version = "16.1.0"
 description = "Backup/restore and decode configuration data of Tasmota devices"
 readme = "README.md"
@@ -69,19 +69,19 @@ license-files = ["LICENSE", "NOTICE", "LICENSES/Apache-2.0.txt"]
 keywords = ["tasmota", "configuration", "backup", "restore", "iot", "api"]
 classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developers", "Operating System :: OS Independent", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Programming Language :: Python :: 3.14", "Topic :: System :: Systems Administration", "Topic :: Utilities"]
 requires-python = ">=3.12,<3.15"
-dependencies = ["corio[dm]~=2.22.4", "requests", "paho-mqtt~=2.2"]
+dependencies = ["corio[dm]~=2.22.5", "requests", "paho-mqtt~=2.2"]
 
 [project.optional-dependencies]
-test = ["corio[test]~=2.22.4"]
+test = ["corio[test]~=2.22.5"]
 
 [[project.authors]]
 name = "Frontmatter AI"
 email = "innovative.fowler@mask.pro.fmtr.dev"
 
 [project.urls]
-Homepage = "https://github.com/fmtr/decode_config"
-Source = "https://github.com/fmtr/decode-config"
-Issues = "https://github.com/fmtr/decode-config/issues"
+Homepage = "https://github.com/fmtr/atomota"
+Source = "https://github.com/fmtr/atomota"
+Issues = "https://github.com/fmtr/atomota/issues"
 Upstream = "https://github.com/tasmota/decode-config"
 
 [project.scripts]
