@@ -12,6 +12,30 @@ wheels = [
 ]
 
 [[package]]
+name = "atomota"
+version = "16.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "corio", extra = ["dm"] },
+    { name = "paho-mqtt" },
+    { name = "requests" },
+]
+
+[package.optional-dependencies]
+test = [
+    { name = "corio", extra = ["test"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "corio", extras = ["dm"], editable = "../corio" },
+    { name = "corio", extras = ["test"], marker = "extra == 'test'", editable = "../corio" },
+    { name = "paho-mqtt", specifier = "~=2.2" },
+    { name = "requests" },
+]
+provides-extras = ["test"]
+
+[[package]]
 name = "cached-classproperty"
 version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -139,7 +163,7 @@ wheels = [
 
 [[package]]
 name = "corio"
-version = "2.22.4"
+version = "2.22.5"
 source = { editable = "../corio" }
 dependencies = [
     { name = "cached-classproperty" },
@@ -656,30 +680,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/64/f1/14c594f4649d75045495ad8d84bd4aac7da1c1633217dc3c68fb066d4b54/coverage-7.18.0-cp314-cp314t-win_arm64.whl", hash = "sha256:e8319b9c65a5a2b0f0f84c062d1181d9335d5cc62e7e3a0206c7540ec65dba8b", size = 233996, upload-time = "2026-11-29T20:35:57.124Z" },
     { url = "https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl", hash = "sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185", size = 222287, upload-time = "2026-11-29T20:36:42.892Z" },
 ]
-
-[[package]]
-name = "decode-config"
-version = "16.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "corio", extra = ["dm"] },
-    { name = "paho-mqtt" },
-    { name = "requests" },
-]
-
-[package.optional-dependencies]
-test = [
-    { name = "corio", extra = ["test"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "corio", extras = ["dm"], editable = "../corio" },
-    { name = "corio", extras = ["test"], marker = "extra == 'test'", editable = "../corio" },
-    { name = "paho-mqtt", specifier = "~=2.2" },
-    { name = "requests" },
-]
-provides-extras = ["test"]
 
 [[package]]
 name = "executing"

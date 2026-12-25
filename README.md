@@ -1,4 +1,4 @@
-# decode-config
+# atomota
 
 Decode, back up and restore the configuration data of devices running [Tasmota](https://github.com/arendst/Tasmota).
 
@@ -19,7 +19,7 @@ pip install -e .
 ## Read a configuration
 
 ```python
-from decode_config import Options, decode
+from atomota import Options, decode
 
 config = decode(Options(source="tasmota-4281"))
 
@@ -34,7 +34,7 @@ print(config["groupmapping"]["friendlyname"])
 `backup()` writes the data to a file, `restore()` pushes data from a file back to the source.
 
 ```python
-from decode_config import Options, backup, decode, restore
+from atomota import Options, backup, decode, restore
 
 config = decode(Options(source="http://tasmota-4281"))
 
@@ -151,7 +151,7 @@ File names passed to `backup()` and `restore()` may contain placeholders that ar
 The mapping can be turned into the Tasmota commands that would set the same values. This is useful for devices whose configuration you want to change through the console instead of by replacing the whole block.
 
 ```python
-from decode_config.mapping import mapping2cmnd
+from atomota.mapping import mapping2cmnd
 
 for group, commands in mapping2cmnd(config).items():
     print(f"# {group}")
@@ -160,14 +160,14 @@ for group, commands in mapping2cmnd(config).items():
 
 The keys are the Tasmota command groups. Each group holds the commands for its settings, with duplicates removed. Upstream could collapse repeated commands such as `SetOption` into a single `Backlog`; that was a command line option and is not part of the API, so join the commands yourself if you want a `Backlog`.
 
-To write the mapping as JSON yourself, use `get_jsonstr()` from `decode_config.formats`. It applies the `jsonsort`, `jsonindent`, `jsoncompact` and `jsonheader` options of an `Options` instance.
+To write the mapping as JSON yourself, use `get_jsonstr()` from `atomota.formats`. It applies the `jsonsort`, `jsonindent`, `jsoncompact` and `jsonheader` options of an `Options` instance.
 
 ## Errors
 
 Every failure raises `ConfigError`, which carries an `ExitCode` naming the kind of failure and a `message` with the detail.
 
 ```python
-from decode_config import ConfigError, ExitCode, Options, decode
+from atomota import ConfigError, ExitCode, Options, decode
 
 try:
     config = decode(Options(source="tasmota-4281"))
@@ -228,4 +228,4 @@ Copyright (C) Norbert Richter, the author of the original [decode-config](https:
 
 This is a modified version of that work, as required by section 2 of the GNU Lesser General Public License version 3, read with section 5 of the GNU General Public License version 3. The changes were made in 2026: the command line interface and console reporting were removed, the single script was split into the modules listed above, the constants and settings tables were converted into models, and the decoding and encoding steps were given the Python API documented here. [NOTICE](NOTICE) lists them and records the upstream commit this fork starts from.
 
-`decode_config/unishox.py` is not covered by that license. It is the Unishox2 string compressor written by Stephan Hadinger and revised by Norbert Richter, copyright 2019 Siara Logics (cc), used here under the [Apache License, Version 2.0](LICENSES/Apache-2.0.txt).
+`atomota/unishox.py` is not covered by that license. It is the Unishox2 string compressor written by Stephan Hadinger and revised by Norbert Richter, copyright 2019 Siara Logics (cc), used here under the [Apache License, Version 2.0](LICENSES/Apache-2.0.txt).
